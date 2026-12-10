@@ -951,7 +951,8 @@
         let h = `<div class="card kpi-rapport-titre">
             <div class="kpi-rapport-tete"><h2><span>${reseau ? 'Rapport réseau' : esc(sc.court)}</span> | ${esc(p.lib)}</h2>
                 ${r.dernierJour ? `<span class="kpi-maj">Chiffres jusqu'au ${fmtDate(r.dernierJour)}</span>` : ''}</div>
-            ${note}</div>`;
+            ${note}
+            ${r.vide ? '' : '<div class="kpi-export"><span>Exporter :</span><button type="button" data-export="excel">Excel</button><button type="button" data-export="pdf">PDF</button></div>'}</div>`;
         if (r.vide) return h + '<div class="card"><p class="kpi-vide">Pas encore de chiffres pour cette période.</p></div>';
 
         // ---- Inscriptions : anneau (par club, ou avancement vers l'objectif), chiffres clés, origine
@@ -1291,7 +1292,7 @@
         const cliquable = d => cle !== 'RESEAU' && d.date >= PREMIERE_FICHE && d.date <= aujourdHui();
         const valeur = (f, d, euros) => { const v = f(d); return fini(v) && v !== 0 ? (euros ? fmtEur(v) : fmtEnt(v)) : ''; };
         const jourLib = d => `${JOURS_COURT[jourSemaine(d.date)]} ${p.type === 'libre' ? libJour(d.date) : Number(d.date.slice(8, 10))}`;
-        return `<div class="card"><div class="card-head"><h3>Jour par jour</h3><span class="kpi-sec">${parJour.filter(d => d.a).length} jour(s) rempli(s)</span></div>
+        return `<div class="card kpi-long"><div class="card-head"><h3>Jour par jour</h3><span class="kpi-sec">${parJour.filter(d => d.a).length} jour(s) rempli(s)</span></div>
             <details class="kpi-details-inter" open><summary>Tableau des jours</summary><div class="kpi-defile"><table class="kpi-table">
             <thead><tr><th>Jour</th>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
             <tr class="total"><td>Total</td>${cols.map(([, f, , e]) => { const v = somme(parJour.map(d => { const x = f(d); return fini(x) ? x : 0; })); return `<td>${v ? (e ? fmtEur(v) : fmtEnt(v)) : '–'}</td>`; }).join('')}</tr>
@@ -1309,7 +1310,7 @@
             <td>${fmtEur(i.enc)}</td><td>${badgeEcart(pctEcart(i.enc, n1.enc))}</td>
             <td class="fort">${fmtEnt(i.ins)}</td><td>${badgeEcart(pctEcart(i.ins, n1.ins))}</td>
             <td>${fini(i.cn) ? fmtSigne(i.cn) : '–'}</td><td>${fmtEnt(i.visites)}</td><td>${fmtEnt(i.sd)}</td></tr>`;
-        return `<div class="card"><div class="card-head"><h3>Mois par mois</h3></div><div class="kpi-defile"><table class="kpi-table">
+        return `<div class="card kpi-long"><div class="card-head"><h3>Mois par mois</h3></div><div class="kpi-defile"><table class="kpi-table">
             <thead><tr><th>Mois</th><th>Encaiss.</th><th>vs N-1</th><th>Inscr.</th><th>vs N-1</th><th>Cartes nettes</th><th>Visites</th><th>SD</th></tr></thead><tbody>
             ${ligne('Total', r, ref, 'total')}
             ${seaux(p).map(b => ligne(b.nomN, indicSegments(D, cle, b.n), indicSegments(D, cle, b.n1))).join('')}
@@ -1451,6 +1452,190 @@
         }
     }
 
+    // ------------------------------------------------------------ export Excel et PDF
+    const nomExport = p => `KPI ${club(etat.club).court} - ${p.lib}`.replace(/→/g, 'au').replace(/[\\/:*?"<>|]/g, '-');
+
+    // Trois feuilles : synthèse comparée à N-1, détail (par jour ou par mois) et évolution.
+    async function classeurExcel(p) {
+        const cle = etat.club, reseau = cle === 'RESEAU';
+        const D = await chargerDonnees(p);
+        const mensuel = p.type === 'mois' || p.type === 'annee';
+        const clubs = reseau ? CLUBS : [club(cle)];
+        const colonnes = reseau ? TOUS : clubs;
+        const X = KCM_EXPORT.colonne;
+        const t = (v, s = 'txt') => ({ v, s });
+        const pct = v => fini(v) ? v / 100 : null;
+        const rel = (v, v1) => fini(v) && fini(v1) && v1 !== 0 ? (v - v1) / Math.abs(v1) : null;
+        const atteint = (v, o) => fini(v) && o ? v / o : null;
+
+        // ---- Synthèse
+        const suivis = clubs.map(c => c.cle).filter(c => D.finFreq.get(c));
+        const finF = suivis.map(c => D.finFreq.get(c)).sort()[0];
+        const auF = finF && finF < p.au ? finF : p.au;
+        const passagesDe = (c, du, au) => {
+            const liste = c === 'RESEAU' ? suivis : suivis.filter(x => x === c);
+            return liste.length ? passagesPlage(D, liste, du, au) : null;
+        };
+        const col = colonnes.map(c => {
+            const b = baseFin(D, c.cle, p);
+            return {
+                c, i: indicSegments(D, c.cle, p.segN), n1: indicSegments(D, c.cle, p.segN1),
+                m1: p.segN1Mois ? indicSegments(D, c.cle, p.segN1Mois) : {},
+                actifs: b ? b.actifs : null,
+                pas: passagesDe(c.cle, p.du, auF),
+                pas1: passagesDe(c.cle, p.decaler(p.du), p.decaler(auF))
+            };
+        });
+        const pr = p.prorata ? ' (prorata)' : '';
+        // [libellé, style, valeur N, valeur N-1, type d'écart] ; libellé seul : titre de groupe.
+        const L = [
+            ['Encaissement'],
+            ['Encaissement TTC', 'eurGras', x => x.i.enc, x => x.n1.enc, 'ecart'],
+            [`Objectif encaissement${pr}`, 'eur', x => x.i.objEnc],
+            ['% de l\'objectif', 'pct', x => atteint(x.i.enc, x.i.objEnc)],
+            ['Adhérents'],
+            ['Inscriptions', 'entGras', x => x.i.ins, x => x.n1.ins, 'ecart'],
+            [`Objectif inscriptions${pr}`, 'ent', x => x.i.objIns],
+            ['% de l\'objectif', 'pct', x => atteint(x.i.ins, x.i.objIns)],
+            ...ORIGINES.map(([k, , nom]) => [`   ${nom}`, 'ent', x => x.i[k], x => x.n1[k], 'ecart']),
+            ['Départs', 'ent', x => x.i.departs, x => x.n1.departs, 'ecart'],
+            ['Cartes nettes', 'signeGras', x => x.i.cn, x => x.n1.cn, 'signe'],
+            [`Objectif cartes nettes${pr}`, 'signe', x => x.i.objCn],
+            ['Adhérents actifs (dernier relevé)', 'ent', x => x.actifs],
+            ['Fréquentation'],
+            [`Passages${auF < p.au ? ` (jusqu'au ${fmtDate(auF).slice(0, 5)})` : ''}`, 'ent', x => x.pas, x => x.pas1, 'ecart'],
+            ['Passages par jour', 'dec', x => fini(x.pas) ? x.pas / joursEntre(p.du, auF).length : null],
+            ['Commercial'],
+            ['Visites', 'ent', x => x.i.visites, x => x.n1.visites, 'ecart'],
+            ['Transformation visite', 'pct', x => pct(x.i.txVisite), x => pct(x.n1.txVisite), 'pts'],
+            ['Séances d\'essai', 'ent', x => x.i.sd, x => x.n1.sd, 'ecart'],
+            ['Transformation SD', 'pct', x => pct(x.i.txSd), x => pct(x.n1.txSd), 'pts'],
+            ['Présence SD', 'pct', x => pct(x.i.presenceSd), x => pct(x.n1.presenceSd), 'pts'],
+            ['Coaching (séances)', 'ent', x => x.i.coaching, x => x.n1.coaching, 'ecart'],
+            ['Boost & programme', 'ent', x => x.i.boostProg, x => x.n1.boostProg, 'ecart'],
+            ['Régularisations', 'ent', x => x.i.regul, x => x.n1.regul, 'ecart'],
+            ...(mensuel ? [
+                ['Prospects (comparés aux mois entiers)'],
+                ['Nouveaux prospects', 'ent', x => x.i.prospects, x => x.m1.prospects, 'ecart'],
+                ['Relances Kléo', 'ent', x => x.i.relances, x => x.m1.relances, 'ecart'],
+                ['Relances avec réponse', 'ent', x => x.i.reponses, x => x.m1.reponses, 'ecart'],
+                ['% de réponses', 'pct', x => pct(x.i.pctReponses), x => pct(x.m1.pctReponses), 'pts']
+            ] : [])
+        ];
+        const trois = f => col.flatMap(x => [0, 1, 2].map(k => f(x, k)));
+        const syn = [
+            [t(`${reseau ? 'Rapport réseau' : club(cle).court} | ${p.lib}`, 'titre')],
+            [t(`${p.enCours ? `Période en cours, chiffres jusqu'au ${fmtDate(p.au)}. ` : ''}N-1 = ${p.libN1}${p.comparable === false ? ' (pas de chiffres avant janvier 2025)' : ''}.`, 'note')],
+            [t(`Exporté le ${fmtDate(aujourdHui())}. Les totaux suivent les résultats finaux saisis : la somme des jours peut être différente.${col[0].i.cnFinal ? '' : ' Cartes nettes : estimation en attendant le résultat final.'}`, 'note')],
+            [],
+            [t('', 'entete'), ...trois((x, k) => t(k ? '' : x.c.court, 'entete'))],
+            [t('Indicateur', 'entete'), ...trois((x, k) => t(['Période', 'N-1', 'Écart'][k], 'entete'))]
+        ];
+        L.forEach(([nom, st, f, f1, e]) => {
+            if (!f) { syn.push([t(nom, 'groupe'), ...trois(() => t('', 'groupe'))]); return; }
+            syn.push([t(nom, st.endsWith('Gras') ? 'gras' : 'txt'), ...col.flatMap(x => {
+                const v = f(x), v1 = f1 ? f1(x) : null;
+                const d = !e ? null : e === 'ecart' ? rel(v, v1) : fini(v) && fini(v1) ? (v - v1) * (e === 'pts' ? 100 : 1) : null;
+                return [t(v, st), t(v1, st.replace('Gras', '')), t(d, e || 'txt')];
+            })]);
+        });
+        const feuilles = [{ nom: 'Synthèse', lignes: syn, figer: 6, largeurs: [36, ...col.flatMap(() => [13, 13, 11])],
+            fusions: col.map((_, k) => `${X(1 + 3 * k)}5:${X(3 + 3 * k)}5`) }];
+
+        // Tableau simple : en-têtes sur la première ligne, filtres activés.
+        // cols : [libellé, style, largeur]
+        const tableau = (nom, cols, lignes) => feuilles.push({ nom, figer: 1, largeurs: cols.map(c => c[2] || Math.max(11, c[0].length + 3)),
+            filtre: lignes.length ? `A1:${X(cols.length - 1)}${lignes.length + 1}` : null,
+            lignes: [cols.map(c => t(c[0], 'entete')), ...lignes.map(l => l.map((v, k) => t(v, cols[k][1])))] });
+        const B = seaux(p).filter(b => b.n);
+
+        // ---- Détail : un jour par club, ou un mois par club
+        if (p.grain !== 'mois') {
+            const index = new Map();
+            clubs.forEach(c => D.joursDe(c.cle, p.du, p.au).forEach(j => index.set(`${c.cle}|${j.date}`, j)));
+            const lignes = [];
+            joursEntre(p.du, p.au).forEach(d => clubs.forEach(c => {
+                const j = index.get(`${c.cle}|${d}`) || {};
+                const pas = passagesPlage(D, [c.cle], d, d);
+                if (!j.date && pas == null) return;
+                const num = k => j[k] != null ? Number(j[k]) : null;
+                const rempli = ks => ks.some(k => j[k] != null);
+                lignes.push([d, NOMS_JOURS[jourSemaine(d)], c.court, num('encaissement'),
+                    rempli(['inscriptions_total', ...ORIGINES.map(o => o[1])]) ? insJour(j) : null,
+                    ...ORIGINES.map(o => num(o[1])),
+                    num('v_non_trans'), num('sd_non_trans'), num('sd_annul'), num('resiliations'), num('regularisations'),
+                    rempli(['coaching_seances', 'coach_x1', 'coach_x5', 'coach_x10', 'coach_x20']) ? ligneDepuisJours([j]).coaching_seances : null,
+                    rempli(['boost', 'prog', 'boost_prog']) ? ligneDepuisJours([j]).boost_prog : null, pas]);
+            }));
+            tableau('Jour par jour', [['Date', 'date', 12], ['Jour', 'txt', 11], ['Club', 'txt', 16], ['Encaissement', 'eurGras', 15], ['Inscriptions', 'entGras', 14],
+                ['Après visite', 'ent'], ['Après SD', 'ent'], ['Retour visite', 'ent'], ['Retour SD', 'ent'], ['Ancien adhérent', 'ent'], ['Autres', 'ent'],
+                ['Visites non transf.', 'ent'], ['SD non transf.', 'ent'], ['No show', 'ent'], ['Résiliations', 'ent'], ['Régularisations', 'ent'],
+                ['Coaching', 'ent'], ['Boost & prog.', 'ent'], ['Passages', 'ent']], lignes);
+        } else {
+            const lignes = [];
+            B.forEach(b => colonnes.forEach(c => {
+                const i = indicSegments(D, c.cle, b.n);
+                if (i.vide) return;
+                lignes.push([b.nomN, c.court, i.enc, i.objEnc, atteint(i.enc, i.objEnc), i.ins, i.objIns, atteint(i.ins, i.objIns), i.departs, i.cn,
+                    i.visites, pct(i.txVisite), i.sd, pct(i.txSd), pct(i.presenceSd), i.coaching, i.boostProg, i.prospects, i.relances, pct(i.pctReponses)]);
+            }));
+            tableau('Mois par mois', [['Mois', 'txt', 24], ['Club', 'txt', 16], ['Encaissement', 'eurGras', 15], ['Objectif encaiss.', 'eur'], ['% objectif', 'pct'],
+                ['Inscriptions', 'entGras', 14], ['Objectif inscr.', 'ent'], ['% objectif inscr.', 'pct'], ['Départs', 'ent'], ['Cartes nettes', 'signe'],
+                ['Visites', 'ent'], ['Transfo. visite', 'pct'], ['Séances d\'essai', 'ent'], ['Transfo. SD', 'pct'], ['Présence SD', 'pct'], ['Coaching', 'ent'],
+                ['Boost & prog.', 'ent'], ['Nouv. prospects', 'ent'], ['Relances', 'ent'], ['% réponses', 'pct']], lignes);
+        }
+
+        // ---- Évolution comparée à N-1 (les points des graphiques)
+        tableau('Évolution', [[{ jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }[p.grain], 'txt', 26], ['Encaissement', 'eurGras', 15], ['Inscriptions', 'entGras', 14],
+            ['Comparé à (N-1)', 'txt', 26], ['Encaissement N-1', 'eur'], ['Inscriptions N-1', 'ent'], ['Écart encaiss.', 'ecart'], ['Écart inscr.', 'ecart']],
+            B.map(b => {
+                const i = indicSegments(D, cle, b.n), i1 = indicSegments(D, cle, b.n1);
+                return [b.nomN, i.enc, i.ins, b.nomN1, i1.enc, i1.ins, rel(i.enc, i1.enc), rel(i.ins, i1.ins)];
+            }));
+        return feuilles;
+    }
+    async function exporterExcel(bouton) {
+        bouton.disabled = true;
+        try {
+            const p = periodeCourante();
+            const nom = nomExport(p);
+            KCM_EXPORT.telecharger(KCM_EXPORT.excel(await classeurExcel(p)), `${nom}.xlsx`);
+        } catch (e) {
+            alert(`Export Excel impossible (${e.message || e}).`);
+        } finally {
+            bouton.disabled = false;
+        }
+    }
+
+    // PDF : mise en page A4 (kpi.css, « kpi-impression »), puis fenêtre d'impression
+    // du navigateur, où l'on choisit « Enregistrer au format PDF ».
+    let finImpression = null;
+    function preparerImpression() {
+        if (finImpression) finImpression();
+        cacherBulle();
+        const titre = document.title, haut = window.scrollY;
+        const fermes = [...contenu.querySelectorAll('details:not([open])')];
+        document.title = nomExport(periodeCourante());
+        fermes.forEach(d => { d.open = true; });
+        document.body.classList.add('kpi-impression');
+        dessinerGraphiques();
+        finImpression = () => {
+            finImpression = null;
+            document.title = titre;
+            fermes.forEach(d => { d.open = false; });
+            document.body.classList.remove('kpi-impression');
+            dessinerGraphiques();
+            window.scrollTo(0, haut);
+        };
+    }
+    window.addEventListener('afterprint', () => { if (finImpression) finImpression(); });
+    // Secours si le navigateur ne signale pas la fin de l'impression.
+    document.addEventListener('pointerdown', () => { if (finImpression) finImpression(); });
+    function exporterPdf() {
+        preparerImpression();
+        window.print();
+    }
+
     // ------------------------------------------------------------ squelette et navigation
     // Deux onglets : le tableau de bord (période et club au choix) et la saisie
     // des objectifs et prospects (par mois).
@@ -1566,6 +1751,8 @@
     vue.addEventListener('click', e => {
         const t = e.target.closest && e.target.closest('button, tr[data-fiche], [data-club]');
         if (!t || !vue.contains(t)) return;
+        if (t.dataset.export === 'excel') { exporterExcel(t); return; }
+        if (t.dataset.export === 'pdf') { exporterPdf(); return; }
         if (t.dataset.kv) { etat.vue = t.dataset.kv; afficher(); return; }
         if (t.dataset.periode) { changerPeriode(t.dataset.periode); afficher(); return; }
         if (t.dataset.club) { etat.club = etat.club === t.dataset.club && t.closest('.kpi-contenu') ? 'RESEAU' : t.dataset.club; afficher(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }

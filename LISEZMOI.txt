@@ -6,6 +6,7 @@ sur la branche main).
 
 - index.html            : fiches journalières et écran du code d'accès.
 - kpi.js / kpi.css      : onglet KPI.
+- export.js             : fabrication du fichier Excel (export des KPI).
 - bureau.css            : version ordinateur (écran de 1 024 px et plus).
 - manifest.webmanifest  : installation sur l'écran d'accueil du téléphone.
 

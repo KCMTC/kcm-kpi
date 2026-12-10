@@ -389,3 +389,62 @@ body.kpi-actif .top-tabs { margin-top: 0; }
     .kpi-choix button { padding: 7px 6px; font-size: 12px; }
 }
 .kpi-champ input::placeholder { color: #94a3b8; font-weight: 500; opacity: 1; }
+
+/* Export Excel et PDF */
+.kpi-export { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; font-weight: 700; color: var(--kpi-encre-2); }
+.kpi-export button { height: 32px; padding: 0 14px; border: 1.5px solid var(--border); border-radius: 8px; background: #ffffff; font: inherit; font-weight: 800; color: var(--kpi-encre); cursor: pointer; }
+.kpi-export button:hover { border-color: var(--primary-dark); background: #ecfdf5; }
+.kpi-export button:disabled { opacity: 0.5; }
+
+/* Mise en page A4 du PDF (718 px = 190 mm) : la même à l'écran et à l'impression,
+   pour que les graphiques soient dessinés à la bonne largeur. */
+@page { size: A4 portrait; margin: 10mm; }
+body.kpi-impression { width: 718px; padding: 0; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body.kpi-impression .header,
+body.kpi-impression .kpi-barre,
+body.kpi-impression .kpi-filtres,
+body.kpi-impression .kpi-choix-club,
+body.kpi-impression .kpi-export,
+body.kpi-impression .kpi-bulle { display: none !important; }
+body.kpi-impression .main { width: 718px; max-width: none; margin: 0; padding: 0; }
+body.kpi-impression .main > .view.active,
+body.kpi-impression .kpi-contenu { display: block !important; max-width: none; }
+body.kpi-impression .kpi-contenu > * { margin-bottom: 8px; }
+body.kpi-impression .card { box-shadow: none; padding: 9px 11px; }
+body.kpi-impression .card,
+body.kpi-impression .kpi-rangee,
+body.kpi-impression .kpi-clubs { break-inside: avoid; }
+body.kpi-impression .card-head { break-after: avoid; }
+body.kpi-impression .kpi-rangee { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+body.kpi-impression .kpi-rangee-ca { grid-template-columns: 235px minmax(0, 1fr); }
+body.kpi-impression .kpi-ventes-corps { grid-template-columns: 170px 150px minmax(0, 1fr); gap: 12px; }
+body.kpi-impression .kpi-origine { grid-column: auto; border-left: 1px solid #f1f5f9; padding-left: 12px; }
+body.kpi-impression .kpi-clubs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+body.kpi-impression .kpi-club-corps { flex-direction: row; }
+body.kpi-impression .kpi-club-corps .kpi-stat { align-items: flex-end; text-align: right; }
+body.kpi-impression .kpi-club-corps .kpi-anneau { width: 92px; height: 92px; }
+body.kpi-impression .kpi-stat b { font-size: 15px; }
+body.kpi-impression .kpi-stat b .kpi-delta { font-size: 14px; }
+body.kpi-impression .kpi-stat span { font-size: 10px; }
+body.kpi-impression .kpi-stats { gap: 4px; }
+body.kpi-impression .kpi-heros-val { font-size: 30px; }
+body.kpi-impression .kpi-ca-lignes { font-size: 11.5px; }
+body.kpi-impression .kpi-note { font-size: 11px; }
+body.kpi-impression .kpi-duos { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 6px; }
+body.kpi-impression .kpi-hbarre > span,
+body.kpi-impression .kpi-hbarre .val small { font-size: 10.5px; }
+body.kpi-impression .kpi-defile { overflow: visible; margin: 0; padding: 0; }
+body.kpi-impression .kpi-table { font-size: 9px; }
+body.kpi-impression .kpi-table th { font-size: 8.5px; position: static; }
+body.kpi-impression .kpi-table th,
+body.kpi-impression .kpi-table td { padding: 2.5px 3px; }
+body.kpi-impression .kpi-table th:first-child,
+body.kpi-impression .kpi-table td:first-child { position: static; box-shadow: none; }
+body.kpi-impression .kpi-table tr { break-inside: avoid; }
+body.kpi-impression .kpi-table tr.cliquable td:first-child::after { content: none; }
+body.kpi-impression .kpi-classement { font-size: 11px; }
+/* Les longs tableaux passent d'une page à l'autre, en-têtes répétés. */
+body.kpi-impression .kpi-details,
+body.kpi-impression .card.kpi-long { break-inside: auto; }
+body.kpi-impression details > summary { list-style: none; }
+body.kpi-impression .kpi-ca .kpi-jauge-nom { font-size: 0; }
