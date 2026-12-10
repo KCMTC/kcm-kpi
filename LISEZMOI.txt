@@ -1,0 +1,13 @@
+FICHES JOURNALIÈRES ET KPI — TÉLÉPHONE ET ORDINATEUR
+====================================================
+
+Site : https://kcmtc.github.io/kcm-kpi/ (GitHub Pages, mis à jour à chaque envoi
+sur la branche main).
+
+- index.html            : fiches journalières et écran du code d'accès.
+- kpi.js / kpi.css      : onglet KPI.
+- bureau.css            : version ordinateur (écran de 1 024 px et plus).
+- manifest.webmanifest  : installation sur l'écran d'accueil du téléphone.
+
+Ce dépôt est public : ne jamais y écrire le code d'accès, une clé secrète ou des
+chiffres des clubs. Les données sont dans Supabase, qui vérifie le code d'accès.

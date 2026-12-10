@@ -1,0 +1,107 @@
+/* =============================================================================
+   Version ordinateur (écran de 1 024 px et plus) de la page de consultation :
+   menu sur le côté, cartes en grille, graphiques côte à côte, tableaux en
+   entier. Le téléphone et la tablette gardent la mise en page d'origine.
+   ============================================================================= */
+.marque { display: none; }
+
+@media (min-width: 1024px) {
+    body { padding-bottom: 0; background: #eef2f6; }
+
+    /* En-tête → menu latéral fixe */
+    .header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 250px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 20px 16px;
+        border-bottom: none;
+        border-right: 2px solid var(--primary);
+        box-shadow: 2px 0 12px rgba(15, 23, 42, 0.05);
+        overflow-y: auto;
+    }
+    .marque { display: flex; flex-direction: column; gap: 2px; order: 0; padding: 0 4px 6px; border-bottom: 1px solid #e2e8f0; }
+    .marque strong { font-size: 17px; font-weight: 900; color: #0f172a; }
+    .marque span { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    .header .top-tabs {
+        order: 1;
+        margin: 0;
+        display: flex !important;
+        flex-direction: column;
+        gap: 3px;
+        background: transparent;
+        border: none;
+        padding: 0;
+    }
+    .header .nav-btn {
+        flex-direction: row !important;
+        justify-content: flex-start;
+        gap: 10px !important;
+        padding: 10px 12px !important;
+        font-size: 14px !important;
+        border-radius: 9px;
+    }
+    .header .nav-btn:not(.active):hover { background: #f1f5f9; }
+    .header .nav-btn span:first-child { width: 20px; text-align: center; }
+
+    .header .header-row {
+        order: 2;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        margin: 0 !important;
+    }
+    .header .header-row > * { width: 100% !important; flex: 0 0 auto !important; }
+    .header #date-inputs { flex-direction: column; gap: 8px !important; }
+    .header #date-inputs input { width: 100%; flex: 0 0 auto !important; }
+    .header .badge-ro { align-self: flex-start; width: auto !important; }
+    .header #period-hint { order: 3; margin: 0; flex-direction: column; align-items: flex-start; }
+
+    /* Contenu à droite du menu */
+    .main {
+        max-width: none;
+        margin: 0 0 0 250px;
+        padding: 24px 32px 48px;
+    }
+    .main > .view { max-width: 1400px; margin: 0 auto; gap: 14px; }
+
+    /* Fiches : cartes en grille */
+    #view-cr.active, #view-com.active, #view-ctrl.active {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap: 14px;
+        align-items: start;
+    }
+    /* Comptes rendus : responsable et deux coachs sur une ligne. */
+    #view-cr.active { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+
+    /* KPI */
+    .kpi-barre, .kpi-filtres, .kpi-choix-club { max-width: 760px; }
+    .kpi-duos { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .kpi-rangee { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+    .kpi-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .kpi-rangee-heros .kpi-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi-heros { justify-content: center; }
+    .kpi-heros-val { font-size: 42px; }
+    .kpi-tuile .val { font-size: 26px; }
+    .kpi-table { font-size: 13px; }
+    .kpi-table th, .kpi-table td { padding: 7px 10px; }
+    .kpi-saisie-grille { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    /* Rapport réseau : anneau, chiffres et origine sur une ligne, comme le support. */
+    .kpi-ventes-corps { grid-template-columns: auto minmax(170px, 0.7fr) minmax(0, 1.6fr); gap: 18px 28px; }
+    .kpi-origine { grid-column: auto; border-left: 1px solid #f1f5f9; padding-left: 24px; }
+    .kpi-clubs { gap: 14px; }
+    .kpi-club-corps { flex-direction: row; }
+    .kpi-club-corps .kpi-stat { align-items: flex-end; text-align: right; }
+    .kpi-rangee-ca { grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr); }
+}
+
+@media (min-width: 1500px) {
+    .main > .view { max-width: 1500px; }
+}

@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <title>Keepcool — Consultation Fiche Journalière</title>
+    <style>
+        :root {
+            --primary: #66CC99;
+            --primary-dark: #2e9e68;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --border: #cbd5e1;
+            --text: #0f172a;
+            --muted: #64748b;
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding-top: var(--safe-top);
+            padding-bottom: calc(64px + var(--safe-bottom));
+        }
+
+        /* ÉCRAN DU CODE D'ACCÈS (vérifié par Supabase) */
+        #auth-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        #auth-screen.hidden { display: none; }
+        .auth-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 360px;
+            border-radius: 16px;
+            padding: 26px 22px;
+            text-align: center;
+            border-top: 5px solid var(--primary);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+        }
+        .auth-card h2 { margin: 0 0 6px 0; font-size: 19px; }
+        .auth-card p { margin: 0 0 16px 0; font-size: 13.5px; color: var(--muted); }
+        .auth-card input {
+            width: 190px;
+            height: 46px;
+            font-size: 20px;
+            font-weight: 800;
+            text-align: center;
+            letter-spacing: 0.18em;
+            border: 2px solid #cbd5e1;
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+        .auth-card button {
+            width: 100%;
+            height: 44px;
+            border: none;
+            border-radius: 10px;
+            background: var(--primary);
+            color: #000;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        /* HEADER FIXE EN HAUT AVEC NAVIGATION INTÉGRÉE */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: #ffffff;
+            border-bottom: 2px solid var(--primary);
+            padding: 9px 12px 10px 12px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+        }
+        .header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .header-row + .header-row { margin-top: 7px; }
+        select, input[type="date"], input[type="month"] {
+            height: 36px;
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            padding: 0 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            background: #f8fafc;
+            color: var(--text);
+            font-family: inherit;
+        }
+        select { border-color: var(--primary); background: #ecfdf5; }
+        .badge-ro {
+            font-size: 11px;
+            font-weight: 800;
+            padding: 5px 9px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+            white-space: nowrap;
+        }
+        .btn-today {
+            height: 36px;
+            padding: 0 10px;
+            border: none;
+            border-radius: 8px;
+            background: #0f172a;
+            color: #fff;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .period-hint {
+            margin-top: 6px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #0369a1;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 6px;
+            padding: 4px 9px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .period-hint.hidden { display: none; }
+
+        /* BARRE D'ONGLETS EN HAUT */
+        .top-tabs {
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+        }
+        .nav-btn {
+            border: none;
+            background: transparent;
+            padding: 8px 4px;
+            border-radius: 7px;
+            font-size: clamp(11px, 3.1vw, 13px);
+            font-weight: 800;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .nav-btn.active {
+            background: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 2px 5px rgba(15, 23, 42, 0.16);
+        }
+
+        /* CONTENU */
+        .main {
+            max-width: 820px;
+            margin: 0 auto;
+            padding: 12px;
+        }
+        .view { display: none; flex-direction: column; gap: 10px; }
+        .view.active { display: flex; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-top: 4px solid var(--primary);
+            border-radius: 12px;
+            padding: 12px 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            gap: 8px;
+        }
+        .card-head h3 { margin: 0; font-size: 14.5px; color: #0f172a; }
+        .ro-text {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            color: #1e293b;
+        }
+        .ro-empty { color: #94a3b8; font-style: italic; }
+
+        /* --- VUE COMMERCIAL SYNTHÉTIQUE & VISUELLE --- */
+        .vs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .vs-box {
+            border-radius: 10px;
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .vs-box.inscr {
+            background: #f0fdf4;
+            border-color: #bbf7d0;
+        }
+        .vs-box.resil {
+            background: #fef2f2;
+            border-color: #fecaca;
+        }
+        .vs-box .vs-lbl {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #475569;
+        }
+        .vs-box.inscr .vs-val { font-size: 26px; font-weight: 900; color: #15803d; line-height: 1.1; }
+        .vs-box.resil .vs-val { font-size: 26px; font-weight: 900; color: #dc2626; line-height: 1.1; }
+
+        .balance-strip {
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .balance-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .balance-item .b-lbl {
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+        }
+        .balance-item .b-val {
+            font-size: 16px;
+            font-weight: 900;
+        }
+        .b-pos { color: #15803d; }
+        .b-neg { color: #dc2626; }
+        .b-neu { color: #334155; }
+
+        .comp-block {
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px dashed #cbd5e1;
+        }
+        .comp-title {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+        .chips-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .info-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 7px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #1e293b;
+        }
+        .info-chip strong {
+            color: #0f172a;
+            font-weight: 900;
+        }
+        .info-chip.green {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            color: #065f46;
+        }
+
+        /* FLUX VISITES & SD */
+        .flux-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 11px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .flux-row + .flux-row {
+            margin-top: 8px;
+        }
+        .flux-num {
+            min-width: 46px;
+            height: 46px;
+            border-radius: 10px;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 21px;
+            font-weight: 900;
+            color: #0f172a;
+            flex-shrink: 0;
+        }
+        .flux-num.is-zero { color: #94a3b8; border-color: #e2e8f0; }
+        .flux-num.is-warn { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
+        .flux-num.is-ok { color: #15803d; border-color: #86efac; background: #f0fdf4; }
+        .flux-body {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .flux-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+        .flux-sub {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #475569;
+            line-height: 1.35;
+        }
+        .flux-sub.warn { color: #dc2626; }
+        .flux-sub.ok { color: #15803d; }
+
+        /* VENTES ADDITIONNELLES */
+        .upsell-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .upsell-tile {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            padding: 9px 8px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .upsell-tile.active {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+        }
+        .upsell-tile .u-lbl {
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #475569;
+        }
+        .upsell-tile .u-val {
+            font-size: 20px;
+            font-weight: 900;
+            color: #0f172a;
+        }
+        .upsell-tile.active .u-val {
+            color: #15803d;
+        }
+
+        /* RÉGULARISATIONS */
+        .regul-card {
+            border-top-color: #eab308;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px 15px;
+        }
+        .regul-left {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .regul-left strong {
+            font-size: 15px;
+            color: #0f172a;
+        }
+        .regul-left span {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 600;
+        }
+        .regul-val {
+            font-size: 24px;
+            font-weight: 900;
+            color: #b45309;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            padding: 4px 14px;
+            border-radius: 10px;
+        }
+        .regul-val.zero {
+            color: #94a3b8;
+            background: #f8fafc;
+            border-color: #e2e8f0;
+        }
+
+        .pill {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            background: #e2e8f0;
+            color: #475569;
+        }
+        .pill.on, .pill.non { background: #fee2e2; color: #b91c1c; }
+        .pill.off, .pill.oui { background: #dcfce7; color: #15803d; }
+
+    </style>
+    <link rel="stylesheet" href="kpi.css">
+    <link rel="stylesheet" href="bureau.css">
+</head>
+<body>
+    <!-- VERROU : CODE D'ACCÈS VÉRIFIÉ PAR SUPABASE -->
+    <div id="auth-screen">
+        <div class="auth-card">
+            <div style="font-size:32px; margin-bottom:6px;">🔒</div>
+            <h2>Accès Consultation Keepcool</h2>
+            <p>Saisissez le code d'accès pour consulter les fiches journalières en lecture seule :</p>
+            <input type="password" id="pin-input" inputmode="numeric" maxlength="10" placeholder="••••" autocomplete="off">
+            <button type="button" id="pin-submit">Déverrouiller</button>
+        </div>
+    </div>
+
+    <header class="header">
+        <!-- Titre du menu latéral (ordinateur seulement, bureau.css) -->
+        <div class="marque"><strong>Keepcool Martinique</strong><span>Fiches journalières et KPI · lecture</span></div>
+        <div class="header-row">
+            <select id="club-select">
+                <option value="DUCOS">DUCOS</option>
+                <option value="FORT-DE-FRANCE">FORT-DE-FRANCE</option>
+                <option value="ROBERT CRÉOLIS">ROBERT CRÉOLIS</option>
+            </select>
+            <span id="status-badge" class="badge-ro">👁️ Lecture seule • Synchro...</span>
+        </div>
+        <div class="header-row">
+            <select id="date-mode" style="width:98px; flex-shrink:0;">
+                <option value="day">Jour</option>
+                <option value="week">Semaine</option>
+                <option value="month">Mois</option>
+                <option value="custom">Période</option>
+            </select>
+            <div id="date-inputs" style="display:flex; flex:1; min-width:0; gap:4px; align-items:center;">
+                <input type="date" id="date-select" min="2026-11-23" style="flex:1; min-width:0;">
+                <input type="month" id="month-select" min="2026-11" style="display:none; flex:1; min-width:0;">
+                <input type="date" id="date-end" min="2026-11-23" style="display:none; flex:1; min-width:0;">
+            </div>
+            <button type="button" id="btn-today" class="btn-today">Aujourd'hui</button>
+        </div>
+        <div id="period-hint" class="period-hint hidden">
+            <span id="period-hint-text"></span>
+            <span id="period-days-count"></span>
+        </div>
+        <nav class="top-tabs" aria-label="Navigation des rubriques">
+            <button type="button" class="nav-btn active" data-v="view-cr"><span>📝</span><span>Comptes Rendus</span></button>
+            <button type="button" class="nav-btn" data-v="view-com"><span>📊</span><span>Commercial</span></button>
+            <button type="button" class="nav-btn" data-v="view-ctrl"><span>🛡️</span><span>Contrôle</span></button>
+            <button type="button" class="nav-btn" data-v="view-kpi"><span>📈</span><span>KPI</span></button>
+        </nav>
+    </header>
+
+    <main class="main">
+        <!-- COMPTES RENDUS -->
+        <section id="view-cr" class="view active"></section>
+        <!-- COMMERCIAL -->
+        <section id="view-com" class="view"></section>
+        <!-- CONTRÔLE -->
+        <section id="view-ctrl" class="view"></section>
+        <!-- KPI (kpi.js) -->
+        <section id="view-kpi" class="view"></section>
+    </main>
+
+    <script>
+    (() => {
+        const MIN_DATE_STR = '2026-11-23';
+        const SUPABASE_RPC = "https://hfylasnioaiopogoefzy.supabase.co/rest/v1/rpc";
+        const SUPABASE_KEY = "sb_publishable_mvazV5FACWHVv5Qw0eZIbA_0GF_3MiL";
+        // Le code d'accès n'est plus écrit dans la page : Supabase le vérifie
+        // (kcm_code_verifier, kcm_fiches_lire). Il est gardé le temps de la
+        // session de l'onglet seulement.
+        const CLE_CODE = 'kcm_ro_code';
+        const MESSAGES_CODE = {
+            code: "❌ Code incorrect.",
+            essais: "⛔ Trop de codes faux : réessaie dans 10 minutes."
+        };
+
+        async function appelRpc(nom, corps) {
+            const res = await fetch(`${SUPABASE_RPC}/${nom}`, {
+                method: 'POST',
+                headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify(corps)
+            });
+            if (!res.ok) throw new Error(`Supabase : erreur ${res.status}`);
+            return res.json();
+        }
+
+        const CLUBS = {
+            'DUCOS': { resp: 'Jordan', coachA: 'Lisa', coachB: 'Wesley', quotas: { Dimanche: 90, Lundi: 150, Mardi: 120, Mercredi: 120, Jeudi: 120, Vendredi: 120, Samedi: 120 } },
+            'FORT-DE-FRANCE': { resp: 'Caroline', coachA: 'Florian', coachB: 'Garry', quotas: { Dimanche: 90, Lundi: 150, Mardi: 120, Mercredi: 120, Jeudi: 120, Vendredi: 120, Samedi: 120 } },
+            'ROBERT CRÉOLIS': { resp: 'Paco', coachA: 'Cyntia', coachB: 'Tayana', quotas: { Dimanche: 90, Lundi: 180, Mardi: 90, Mercredi: 90, Jeudi: 91, Vendredi: 90, Samedi: 90 } }
+        };
+
+        const COM_FIELD_IDS = [
+            'v-inscrites', 'sd-inscrites', 'retours-v', 'retours-sd', 'anciens-adh', 'autres',
+            'v-non-trans', 'sd-non-trans', 'sd-annul', 'regularisations', 'resiliations',
+            'coach-x1', 'coach-x5', 'coach-x10', 'coach-x20', 'boost', 'prog'
+        ];
+
+        const JOURS_NET = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+        const JOURS_GOLD = ['Samedi', 'Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
+
+        // --- VÉRIFICATION MOT DE PASSE ---
+        const authScreen = document.getElementById('auth-screen');
+        const pinInput = document.getElementById('pin-input');
+        // Onglet ouvert avant ce changement (déverrouillé sans code gardé) :
+        // on redemande le code.
+        if (sessionStorage.getItem('kcm_ro_unlocked') === '1' && !sessionStorage.getItem(CLE_CODE)) {
+            sessionStorage.removeItem('kcm_ro_unlocked');
+        }
+        if (sessionStorage.getItem('kcm_ro_unlocked') === '1') {
+            authScreen.classList.add('hidden');
+        }
+        function verrouiller(message) {
+            sessionStorage.removeItem('kcm_ro_unlocked');
+            sessionStorage.removeItem(CLE_CODE);
+            authScreen.classList.remove('hidden');
+            if (message) alert(message);
+        }
+        let verificationEnCours = false;
+        async function checkPin() {
+            const code = (pinInput.value || '').trim();
+            if (!code || verificationEnCours) return;
+            verificationEnCours = true;
+            try {
+                const r = await appelRpc('kcm_code_verifier', { p_code: code });
+                if (r && r.ok) {
+                    sessionStorage.setItem(CLE_CODE, code);
+                    sessionStorage.setItem('kcm_ro_unlocked', '1');
+                    authScreen.classList.add('hidden');
+                    loadReadOnlyData();
+                    document.dispatchEvent(new Event('kcm-deverrouille'));
+                } else {
+                    alert(MESSAGES_CODE[r && r.erreur] || "❌ Code refusé.");
+                    pinInput.select();
+                }
+            } catch (e) {
+                alert("📡 Supabase ne répond pas : vérifie la connexion et réessaie.");
+            } finally {
+                verificationEnCours = false;
+            }
+        }
+        document.getElementById('pin-submit').addEventListener('click', checkPin);
+        pinInput.addEventListener('keydown', e => { if (e.key === 'Enter') checkPin(); });
+
+        // --- OUTILS DATES (100% LOCAL SANS DÉCALAGE FUSEAU HORAIRE) ---
+        const clubSel = document.getElementById('club-select');
+        const dateModeSel = document.getElementById('date-mode');
+        const dateSel = document.getElementById('date-select');
+        const monthSel = document.getElementById('month-select');
+        const dateEndInp = document.getElementById('date-end');
+        const periodHintEl = document.getElementById('period-hint');
+        const periodHintTextEl = document.getElementById('period-hint-text');
+        const periodDaysCountEl = document.getElementById('period-days-count');
+        const statusBadge = document.getElementById('status-badge');
+
+        function parseLocalDate(isoStr) {
+            const p = (isoStr || '').split('-').map(Number);
+            if (p.length !== 3 || isNaN(p[0]) || isNaN(p[1]) || isNaN(p[2])) return new Date();
+            return new Date(p[0], p[1] - 1, p[2]);
+        }
+        function toIsoDate(dt) {
+            return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        }
+        function todayStr() {
+            const t = toIsoDate(new Date());
+            return t < MIN_DATE_STR ? MIN_DATE_STR : t;
+        }
+        function formatDateFr(iso) {
+            if (!iso) return '-';
+            const p = iso.split('-');
+            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+        }
+        function slug(c) {
+            return (c || 'DUCOS').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
+        }
+        function mondayOf(iso) {
+            const dt = parseLocalDate(iso || todayStr());
+            const day = dt.getDay();
+            dt.setDate(dt.getDate() + (day === 0 ? -6 : (1 - day)));
+            return toIsoDate(dt);
+        }
+        function esc(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+        function numVal(f, id) {
+            const v = parseInt(f && f[id], 10);
+            return isNaN(v) || v < 0 ? 0 : v;
+        }
+        function calcMin(a, d) {
+            if (!a || !d) return 0;
+            const [h1, m1] = a.split(':').map(Number);
+            const [h2, m2] = d.split(':').map(Number);
+            let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+            return diff < 0 ? diff + 1440 : diff;
+        }
+        function fmtHHMM(m) {
+            return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        }
+
+        function getPeriodDates() {
+            const mode = dateModeSel.value;
+            const minDt = parseLocalDate(MIN_DATE_STR);
+            let start;
+            let end;
+
+            if (mode === 'week') {
+                start = parseLocalDate(dateSel.value || todayStr());
+                const day = start.getDay();
+                const diffToMon = day === 0 ? -6 : (1 - day);
+                start.setDate(start.getDate() + diffToMon);
+                end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+            } else if (mode === 'month') {
+                const mVal = (monthSel.value || todayStr().slice(0, 7)).split('-').map(Number);
+                const y = mVal[0] || 2026;
+                const m = mVal[1] || 11;
+                start = new Date(y, m - 1, 1);
+                end = new Date(y, m, 0);
+            } else if (mode === 'custom') {
+                start = parseLocalDate(dateSel.value || todayStr());
+                end = parseLocalDate(dateEndInp.value || dateSel.value || todayStr());
+                if (end < start) {
+                    const tmp = start;
+                    start = end;
+                    end = tmp;
+                }
+            } else {
+                start = parseLocalDate(dateSel.value || todayStr());
+                end = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+            }
+
+            // Exclusion stricte des données avant le 23 novembre 2026
+            if (start < minDt) start = new Date(minDt.getFullYear(), minDt.getMonth(), minDt.getDate());
+            if (end < minDt) end = new Date(minDt.getFullYear(), minDt.getMonth(), minDt.getDate());
+
+            const dates = [];
+            const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+            let guard = 0;
+            while (cur <= end && guard < 400) {
+                dates.push(toIsoDate(cur));
+                cur.setDate(cur.getDate() + 1);
+                guard++;
+            }
+
+            if (mode === 'day') {
+                periodHintEl.classList.add('hidden');
+            } else {
+                periodHintEl.classList.remove('hidden');
+                const firstStr = formatDateFr(dates[0]);
+                const lastStr = formatDateFr(dates[dates.length - 1]);
+                periodHintTextEl.textContent = firstStr === lastStr
+                    ? `📅 Du ${firstStr}`
+                    : `📅 Du ${firstStr} au ${lastStr}`;
+                periodDaysCountEl.textContent = `${dates.length} jour${dates.length > 1 ? 's' : ''}`;
+            }
+
+            return dates;
+        }
+
+        function renderCommercialSummary(f, isMultiDay) {
+            // 1. Inscriptions vs Résiliations
+            const vInscr = numVal(f, 'v-inscrites');
+            const sdInscr = numVal(f, 'sd-inscrites');
+            const retV = numVal(f, 'retours-v');
+            const retSd = numVal(f, 'retours-sd');
+            const anciens = numVal(f, 'anciens-adh');
+            const autres = numVal(f, 'autres');
+
+            const totalInscr = vInscr + sdInscr + retV + retSd + anciens + autres;
+            const resil = numVal(f, 'resiliations');
+            const soldeNet = totalInscr - resil;
+
+            const soldeText = soldeNet > 0 ? `+${soldeNet}` : `${soldeNet}`;
+            const soldeClass = soldeNet > 0 ? 'b-pos' : (soldeNet < 0 ? 'b-neg' : 'b-neu');
+
+            let tauxText = '-';
+            let tauxClass = 'b-neu';
+            if (resil > 0) {
+                const ratio = totalInscr / resil;
+                const rounded = Math.round(ratio * 100) / 100;
+                tauxText = rounded.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+                if (rounded > 1) {
+                    tauxClass = 'b-pos';
+                } else if (rounded < 1) {
+                    tauxClass = 'b-neg';
+                } else {
+                    tauxClass = 'b-neu';
+                }
+            } else if (totalInscr > 0) {
+                tauxText = '— (0 résil.)';
+                tauxClass = 'b-pos';
+            }
+
+            const inscrParts = [
+                ['Visites', vInscr],
+                ['SD', sdInscr],
+                ['Retours visites', retV],
+                ['Retours SD', retSd],
+                ['Anciens adh.', anciens],
+                ['Autres & Vel(s)', autres]
+            ].filter(([, val]) => val > 0);
+
+            const compHtml = inscrParts.length > 0
+                ? `<div class="chips-wrap">${inscrParts.map(([lbl, val]) => `<span class="info-chip green">${lbl} : <strong>${val}</strong></span>`).join('')}</div>`
+                : `<span class="ro-empty" style="font-size:12.5px;">Aucune inscription enregistrée</span>`;
+
+            // 2. Flux Visites & SD
+            const vNonTrans = numVal(f, 'v-non-trans');
+            const totalVisites = vInscr + vNonTrans;
+
+            let visiteTitle = `${totalVisites} ${totalVisites > 1 ? 'visites' : 'visite'}`;
+            let visiteSub = '';
+            let visiteSubClass = '';
+            let visiteNumClass = 'is-zero';
+
+            if (totalVisites === 0) {
+                visiteTitle = 'Visites';
+                visiteSub = 'Aucune visite enregistrée';
+            } else if (vInscr === 0 && vNonTrans > 0) {
+                visiteNumClass = 'is-warn';
+                visiteTitle = `${vNonTrans} ${vNonTrans > 1 ? 'visites non transformées' : 'visite non transformée'}`;
+                visiteSub = 'Aucune transformation en inscription';
+                visiteSubClass = 'warn';
+            } else if (vNonTrans > 0) {
+                visiteNumClass = 'is-ok';
+                visiteSub = `dont ${vNonTrans} ${vNonTrans > 1 ? 'non transformées' : 'non transformée'}`;
+                visiteSubClass = 'warn';
+            } else {
+                visiteNumClass = 'is-ok';
+            }
+
+            const sdNonTrans = numVal(f, 'sd-non-trans');
+            const sdAnnul = numVal(f, 'sd-annul');
+            const totalSd = sdInscr + sdNonTrans + sdAnnul;
+
+            let sdTitle = `${totalSd} SD`;
+            let sdSub = '';
+            let sdSubClass = '';
+            let sdNumClass = 'is-zero';
+
+            const nonTransSdTxt = `${sdNonTrans} ${sdNonTrans > 1 ? 'non transformées' : 'non transformée'}`;
+            const annulSdTxt = `${sdAnnul} no-show / ${sdAnnul > 1 ? 'annulées' : 'annulée'}`;
+
+            if (totalSd === 0) {
+                sdTitle = 'Séances Découverte (SD)';
+                sdSub = 'Aucune SD enregistrée';
+            } else if (sdInscr === 0 && (sdNonTrans > 0 || sdAnnul > 0)) {
+                sdNumClass = 'is-warn';
+                if (sdNonTrans > 0 && sdAnnul > 0) {
+                    sdTitle = `${sdNonTrans} SD ${sdNonTrans > 1 ? 'non transformées' : 'non transformée'} et ${annulSdTxt}`;
+                } else if (sdNonTrans > 0) {
+                    sdTitle = `${sdNonTrans} SD ${sdNonTrans > 1 ? 'non transformées' : 'non transformée'}`;
+                } else {
+                    sdTitle = `${sdAnnul} SD no-show / ${sdAnnul > 1 ? 'annulées' : 'annulée'}`;
+                }
+                sdSub = 'Aucune SD transformée en inscription';
+                sdSubClass = 'warn';
+            } else if (sdNonTrans > 0 || sdAnnul > 0) {
+                sdNumClass = 'is-ok';
+                const details = [];
+                if (sdNonTrans > 0) details.push(nonTransSdTxt);
+                if (sdAnnul > 0) details.push(annulSdTxt);
+                sdSub = `dont ${details.join(' et ')}`;
+                sdSubClass = 'warn';
+            } else {
+                sdNumClass = 'is-ok';
+            }
+
+            // 3. Ventes additionnelles (Coaching, Boost, Programme)
+            const cx1 = numVal(f, 'coach-x1');
+            const cx5 = numVal(f, 'coach-x5');
+            const cx10 = numVal(f, 'coach-x10');
+            const cx20 = numVal(f, 'coach-x20');
+            const totalCoaching = cx1 + cx5 + cx10 + cx20;
+            const boost = numVal(f, 'boost');
+            const prog = numVal(f, 'prog');
+
+            const coachingPacks = [
+                ['Pack x1', cx1],
+                ['Pack x5', cx5],
+                ['Pack x10', cx10],
+                ['Pack x20', cx20]
+            ].filter(([, val]) => val > 0);
+
+            const coachingDetailHtml = coachingPacks.length > 0
+                ? `<div class="comp-block">
+                        <div class="comp-title">Détail Coaching</div>
+                        <div class="chips-wrap">${coachingPacks.map(([lbl, val]) => `<span class="info-chip green">${lbl} : <strong>${val}</strong></span>`).join('')}</div>
+                   </div>`
+                : '';
+
+            // 4. Régularisations
+            const regul = numVal(f, 'regularisations');
+
+            return `
+                <!-- 1. INSCRIPTIONS VS RÉSILIATIONS -->
+                <div class="card">
+                    <div class="card-head">
+                        <h3>📈 Inscriptions vs Résiliations</h3>
+                    </div>
+                    <div class="vs-grid">
+                        <div class="vs-box inscr">
+                            <span class="vs-lbl">Inscriptions</span>
+                            <span class="vs-val">${totalInscr}</span>
+                        </div>
+                        <div class="vs-box resil">
+                            <span class="vs-lbl">Résiliations</span>
+                            <span class="vs-val">${resil}</span>
+                        </div>
+                    </div>
+                    <div class="balance-strip">
+                        <div class="balance-item">
+                            <span class="b-lbl">Solde net adhérents</span>
+                            <span class="b-val ${soldeClass}">${soldeText} adhérent${Math.abs(soldeNet) > 1 ? 's' : ''}</span>
+                        </div>
+                        <div class="balance-item">
+                            <span class="b-lbl">Taux de remplacement</span>
+                            <span class="b-val ${tauxClass}">${tauxText}</span>
+                        </div>
+                    </div>
+                    <div class="comp-block">
+                        <div class="comp-title">Composition des inscriptions</div>
+                        ${compHtml}
+                    </div>
+                </div>
+
+                <!-- 2. VISITES & SÉANCES DÉCOUVERTE -->
+                <div class="card">
+                    <div class="card-head">
+                        <h3>🎯 Visites & Séances Découverte (SD)</h3>
+                    </div>
+                    <div class="flux-row">
+                        <div class="flux-num ${visiteNumClass}">${totalVisites}</div>
+                        <div class="flux-body">
+                            <div class="flux-title">${esc(visiteTitle)}</div>
+                            ${visiteSub ? `<div class="flux-sub ${visiteSubClass}">${esc(visiteSub)}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="flux-row">
+                        <div class="flux-num ${sdNumClass}">${totalSd}</div>
+                        <div class="flux-body">
+                            <div class="flux-title">${esc(sdTitle)}</div>
+                            ${sdSub ? `<div class="flux-sub ${sdSubClass}">${esc(sdSub)}</div>` : ''}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. VENTES ADDITIONNELLES -->
+                <div class="card">
+                    <div class="card-head">
+                        <h3>⚡ Ventes additionnelles</h3>
+                    </div>
+                    <div class="upsell-grid">
+                        <div class="upsell-tile ${totalCoaching > 0 ? 'active' : ''}">
+                            <span class="u-lbl">Coaching</span>
+                            <span class="u-val">${totalCoaching}</span>
+                        </div>
+                        <div class="upsell-tile ${boost > 0 ? 'active' : ''}">
+                            <span class="u-lbl">Boost</span>
+                            <span class="u-val">${boost}</span>
+                        </div>
+                        <div class="upsell-tile ${prog > 0 ? 'active' : ''}">
+                            <span class="u-lbl">Programme</span>
+                            <span class="u-val">${prog}</span>
+                        </div>
+                    </div>
+                    ${coachingDetailHtml}
+                </div>
+
+                <!-- 4. RÉGULARISATIONS -->
+                <div class="card regul-card">
+                    <div class="regul-left">
+                        <strong>💳 Régularisations</strong>
+                        <span>${isMultiDay ? 'Dossiers régularisés sur la période' : 'Dossiers régularisés sur la journée'}</span>
+                    </div>
+                    <div class="regul-val ${regul === 0 ? 'zero' : ''}">${regul}</div>
+                </div>
+            `;
+        }
+
+        async function fetchMultipleRows(club, dates) {
+            const slugClub = slug(club);
+            const dailyIds = dates.map(d => `${slugClub}_${d}`);
+            const uniqueWeeks = [...new Set(dates.map(d => `WEEKLY_${slugClub}_${mondayOf(d)}`))];
+            const allIds = [...dailyIds, ...uniqueWeeks];
+
+            const results = [];
+            const batchSize = 150;
+            const code = sessionStorage.getItem(CLE_CODE) || '';
+            try {
+                for (let i = 0; i < allIds.length; i += batchSize) {
+                    const r = await appelRpc('kcm_fiches_lire', { p_code: code, p_ids: allIds.slice(i, i + batchSize) });
+                    if (r && r.ok) {
+                        results.push(...(r.lignes || []));
+                    } else if (r && (r.erreur === 'code' || r.erreur === 'essais')) {
+                        verrouiller(MESSAGES_CODE[r.erreur]);
+                        return results;
+                    }
+                }
+            } catch (e) {}
+            return results;
+        }
+
+        async function loadReadOnlyData() {
+            if (sessionStorage.getItem('kcm_ro_unlocked') !== '1') return;
+            const club = clubSel.value;
+            const cfg = CLUBS[club] || CLUBS['DUCOS'];
+            const dates = getPeriodDates();
+            if (dates.length === 0) return;
+
+            statusBadge.textContent = '⏳ Chargement...';
+            const rows = await fetchMultipleRows(club, dates);
+
+            const slugClub = slug(club);
+            const isMultiDay = dates.length > 1;
+            const f = {};
+            COM_FIELD_IDS.forEach(id => { f[id] = 0; });
+
+            let hasData = false;
+            const combinedRespNotes = [];
+            const combinedCoachANotes = [];
+            const combinedCoachBNotes = [];
+            const combinedIncidents = [];
+
+            dates.forEach(d => {
+                const dailyRow = rows.find(r => r.id === `${slugClub}_${d}`);
+                const weekRow = rows.find(r => r.id === `WEEKLY_${slugClub}_${mondayOf(d)}`);
+                if (dailyRow || weekRow) hasData = true;
+
+                const dayFields = (dailyRow && dailyRow.fields) || {};
+                COM_FIELD_IDS.forEach(id => {
+                    f[id] += numVal(dayFields, id);
+                });
+
+                if (isMultiDay) {
+                    const dShort = formatDateFr(d).slice(0, 5);
+                    if ((dayFields['notes-resp'] || '').trim()) combinedRespNotes.push(`[${dShort}] ${dayFields['notes-resp'].trim()}`);
+                    if ((dayFields['notes-coach-a'] || '').trim()) combinedCoachANotes.push(`[${dShort}] ${dayFields['notes-coach-a'].trim()}`);
+                    if ((dayFields['notes-coach-b'] || '').trim()) combinedCoachBNotes.push(`[${dShort}] ${dayFields['notes-coach-b'].trim()}`);
+                    if ((dayFields['incidents'] || '').trim()) combinedIncidents.push(`[${dShort}] ${dayFields['incidents'].trim()}`);
+                } else {
+                    f['notes-resp'] = dayFields['notes-resp'] || '';
+                    f['notes-coach-a'] = dayFields['notes-coach-a'] || '';
+                    f['notes-coach-b'] = dayFields['notes-coach-b'] || '';
+                    f['incidents'] = dayFields['incidents'] || '';
+                }
+            });
+
+            if (isMultiDay) {
+                f['notes-resp'] = combinedRespNotes.join('\n\n');
+                f['notes-coach-a'] = combinedCoachANotes.join('\n\n');
+                f['notes-coach-b'] = combinedCoachBNotes.join('\n\n');
+                f['incidents'] = combinedIncidents.join('\n\n');
+            }
+
+            // Contrôle : dernière semaine de la période sélectionnée
+            const lastDate = dates[dates.length - 1];
+            const lastDaily = rows.find(r => r.id === `${slugClub}_${lastDate}`);
+            const lastWeekMonday = mondayOf(lastDate);
+            const lastWeekly = rows.find(r => r.id === `WEEKLY_${slugClub}_${lastWeekMonday}`);
+
+            const ctrlFields = { ...((lastDaily && lastDaily.fields) || {}), ...((lastWeekly && lastWeekly.fields) || {}) };
+            const onoff = (lastWeekly && lastWeekly.onoff) || (lastDaily && lastDaily.onoff) || {};
+            const gold = (lastWeekly && lastWeekly.gold_tour) || (lastDaily && lastDaily.gold_tour) || {};
+
+            // 1. Comptes rendus
+            const renderCrCard = (name, role, val) => `
+                <div class="card">
+                    <div class="card-head"><h3>${esc(name)}</h3><span style="font-size:11px; color:#64748b; font-weight:700;">${role}</span></div>
+                    <p class="ro-text ${val ? '' : 'ro-empty'}">${val ? esc(val) : 'Aucun compte rendu.'}</p>
+                </div>`;
+            document.getElementById('view-cr').innerHTML =
+                renderCrCard(cfg.resp, 'Responsable', (f['notes-resp'] || '').trim()) +
+                renderCrCard(cfg.coachA, 'Coach', (f['notes-coach-a'] || '').trim()) +
+                renderCrCard(cfg.coachB, 'Coach', (f['notes-coach-b'] || '').trim());
+
+            // 2. Commercial
+            document.getElementById('view-com').innerHTML = renderCommercialSummary(f, isMultiDay);
+
+            // 3. Contrôle
+            const incVal = (f['incidents'] || '').trim();
+            const netHtml = JOURS_NET.map(j => {
+                const a1 = ctrlFields[`net-arr-${j}-1`] || '', d1 = ctrlFields[`net-dep-${j}-1`] || '';
+                const a2 = ctrlFields[`net-arr-${j}-2`] || '', d2 = ctrlFields[`net-dep-${j}-2`] || '';
+                const tot = calcMin(a1, d1) + calcMin(a2, d2);
+                const st = (onoff[`net-onoff-${j}`] || '').toUpperCase();
+                const cls = st === 'ON' ? 'on' : (st === 'OFF' ? 'off' : '');
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid #f1f5f9; font-size:13px;">
+                        <div>
+                            <strong>${j}</strong> <span style="color:#64748b;">(${tot > 0 ? fmtHHMM(tot) : '-'} / ${fmtHHMM(cfg.quotas[j])})</span><br>
+                            <small style="color:#475569;">Int.1: ${a1 || '--'}-${d1 || '--'} | Int.2: ${a2 || '--'}-${d2 || '--'}</small>
+                        </div>
+                        <span class="pill ${cls}">${st || '-'}</span>
+                    </div>`;
+            }).join('');
+
+            const goldHtml = JOURS_GOLD.map(j => {
+                const a = ctrlFields[`gold-arr-${j}`] || '--', d = ctrlFields[`gold-dep-${j}`] || '--';
+                const t = (gold[`gold-tour-${j}`] || '').toUpperCase();
+                const cls = t === 'OUI' ? 'oui' : (t === 'NON' ? 'non' : '');
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:13px;">
+                        <span><strong>${j}</strong> : ${a} → ${d}</span>
+                        <span class="pill ${cls}">${t || '-'}</span>
+                    </div>`;
+            }).join('');
+
+            const weekPillHtml = isMultiDay
+                ? `<span class="pill">Sem. du ${formatDateFr(lastWeekMonday)}</span>`
+                : '';
+
+            document.getElementById('view-ctrl').innerHTML = `
+                <div class="card" style="border-top-color:#f59e0b;">
+                    <div class="card-head"><h3>⚠️ Incidents & Remarques</h3></div>
+                    <p class="ro-text ${incVal ? '' : 'ro-empty'}">${incVal ? esc(incVal) : 'RAS'}</p>
+                </div>
+                <div class="card">
+                    <div class="card-head"><h3>Contrôle Net Éclair</h3>${weekPillHtml}</div>
+                    ${netHtml}
+                </div>
+                <div class="card">
+                    <div class="card-head"><h3>Gold Protection</h3>${weekPillHtml}</div>
+                    ${goldHtml}
+                </div>`;
+
+            statusBadge.textContent = hasData ? '👁️ Lecture seule • À jour' : '👁️ Lecture seule • Vide';
+        }
+
+        function syncDateInputsVisibility() {
+            const mode = dateModeSel.value;
+            dateSel.style.display = (mode === 'month') ? 'none' : 'block';
+            monthSel.style.display = (mode === 'month') ? 'block' : 'none';
+            dateEndInp.style.display = (mode === 'custom') ? 'block' : 'none';
+
+            if (mode === 'month' && !monthSel.value) {
+                monthSel.value = (dateSel.value || todayStr()).slice(0, 7);
+            }
+            if (mode === 'custom' && !dateEndInp.value) {
+                dateEndInp.value = dateSel.value || todayStr();
+            }
+        }
+
+        function afficherVue(id) {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.v === id));
+            document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === id));
+            document.body.classList.toggle('kpi-actif', id === 'view-kpi');
+            document.dispatchEvent(new CustomEvent('kcm-vue', { detail: id }));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => afficherVue(btn.dataset.v));
+        });
+        const kpiAffiche = () => document.body.classList.contains('kpi-actif');
+
+        // Depuis l'onglet KPI (vue Mois) : ouvrir la fiche d'un jour.
+        function ouvrirFiche(clubCle, date) {
+            if (!CLUBS[clubCle]) return;
+            clubSel.value = clubCle;
+            dateModeSel.value = 'day';
+            dateSel.value = date < MIN_DATE_STR ? MIN_DATE_STR : date;
+            dateEndInp.value = dateSel.value;
+            monthSel.value = dateSel.value.slice(0, 7);
+            syncDateInputsVisibility();
+            afficherVue('view-cr');
+            loadReadOnlyData();
+        }
+
+        const initToday = todayStr();
+        dateSel.value = initToday;
+        dateEndInp.value = initToday;
+        monthSel.value = initToday.slice(0, 7);
+
+        clubSel.addEventListener('change', loadReadOnlyData);
+        dateModeSel.addEventListener('change', () => {
+            syncDateInputsVisibility();
+            loadReadOnlyData();
+        });
+        dateSel.addEventListener('change', () => {
+            if (dateSel.value && dateSel.value < MIN_DATE_STR) dateSel.value = MIN_DATE_STR;
+            if (dateModeSel.value === 'custom' && dateEndInp.value < dateSel.value) {
+                dateEndInp.value = dateSel.value;
+            }
+            loadReadOnlyData();
+        });
+        monthSel.addEventListener('change', () => {
+            if (monthSel.value && monthSel.value < '2026-11') monthSel.value = '2026-11';
+            loadReadOnlyData();
+        });
+        dateEndInp.addEventListener('change', () => {
+            if (dateEndInp.value && dateEndInp.value < MIN_DATE_STR) dateEndInp.value = MIN_DATE_STR;
+            loadReadOnlyData();
+        });
+        document.getElementById('btn-today').addEventListener('click', () => {
+            const t = todayStr();
+            dateModeSel.value = 'day';
+            dateSel.value = t;
+            dateEndInp.value = t;
+            monthSel.value = t.slice(0, 7);
+            syncDateInputsVisibility();
+            loadReadOnlyData();
+        });
+
+        syncDateInputsVisibility();
+        loadReadOnlyData();
+        // Rechargement toutes les 5 s seulement quand l'écran est affiché et que
+        // la période contient aujourd'hui (les jours passés ne bougent presque
+        // plus) : moins de données envoyées par Supabase (offre gratuite).
+        // En revenant sur l'écran, rechargement immédiat.
+        setInterval(() => {
+            if (document.visibilityState !== 'visible' || kpiAffiche()) return;
+            if (!getPeriodDates().includes(todayStr())) return;
+            loadReadOnlyData();
+        }, 5000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !kpiAffiche()) loadReadOnlyData();
+        });
+
+        // Pont pour l'onglet KPI (kpi.js) : appels Supabase avec le code gardé.
+        window.KCM_MOBILE = {
+            appelRpc,
+            code: () => sessionStorage.getItem(CLE_CODE) || '',
+            verrouiller,
+            messages: MESSAGES_CODE,
+            ouvrirFiche
+        };
+    })();
+    </script>
+    <script src="kpi.js"></script>
+</body>
+</html>
