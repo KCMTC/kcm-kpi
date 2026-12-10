@@ -1517,17 +1517,22 @@
         enregistrerSaisie(form);
     });
 
-    let affiche = false;
+    let affiche = document.body.classList.contains('kpi-actif');     // onglet ouvert au départ
     document.addEventListener('kcm-vue', e => {
         const visible = e.detail === 'view-kpi';
         if (visible && !affiche) afficher();
         affiche = visible;
         if (!visible) cacherBulle();
     });
-    document.addEventListener('kcm-deverrouille', () => { if (affiche) afficher(); });
+    // Connexion : tableau de bord du réseau, mois en cours.
+    document.addEventListener('kcm-deverrouille', () => {
+        Object.assign(etat, { vue: 'tableau', periode: 'mois', mois: moisCourant(), annee: anneeCourante(), semaine: null, club: 'RESEAU' });
+        if (affiche) afficher();
+    });
     let attente = null;
     window.addEventListener('resize', () => {
         clearTimeout(attente);
         attente = setTimeout(() => { if (affiche) dessinerGraphiques(); }, 200);
     });
+    if (affiche) afficher();
 })();

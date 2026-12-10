@@ -452,13 +452,13 @@
     <link rel="stylesheet" href="kpi.css">
     <link rel="stylesheet" href="bureau.css">
 </head>
-<body>
+<body class="kpi-actif">
     <!-- VERROU : CODE D'ACCÈS VÉRIFIÉ PAR SUPABASE -->
     <div id="auth-screen">
         <div class="auth-card">
             <div style="font-size:32px; margin-bottom:6px;">🔒</div>
             <h2>Accès Consultation Keepcool</h2>
-            <p>Saisissez le code d'accès pour consulter les fiches journalières en lecture seule :</p>
+            <p>Saisissez le code d'accès pour consulter les KPI et les fiches journalières :</p>
             <input type="password" id="pin-input" inputmode="numeric" maxlength="10" placeholder="••••" autocomplete="off">
             <button type="button" id="pin-submit">Déverrouiller</button>
         </div>
@@ -466,7 +466,7 @@
 
     <header class="header">
         <!-- Titre du menu latéral (ordinateur seulement, bureau.css) -->
-        <div class="marque"><strong>Keepcool Martinique</strong><span>Fiches journalières et KPI · lecture</span></div>
+        <div class="marque"><strong>Keepcool Martinique</strong><span>KPI et fiches journalières</span></div>
         <div class="header-row">
             <select id="club-select">
                 <option value="DUCOS">DUCOS</option>
@@ -494,22 +494,22 @@
             <span id="period-days-count"></span>
         </div>
         <nav class="top-tabs" aria-label="Navigation des rubriques">
-            <button type="button" class="nav-btn active" data-v="view-cr"><span>📝</span><span>Comptes Rendus</span></button>
+            <button type="button" class="nav-btn active" data-v="view-kpi"><span>📈</span><span>KPI</span></button>
+            <button type="button" class="nav-btn" data-v="view-cr"><span>📝</span><span>Comptes Rendus</span></button>
             <button type="button" class="nav-btn" data-v="view-com"><span>📊</span><span>Commercial</span></button>
             <button type="button" class="nav-btn" data-v="view-ctrl"><span>🛡️</span><span>Contrôle</span></button>
-            <button type="button" class="nav-btn" data-v="view-kpi"><span>📈</span><span>KPI</span></button>
         </nav>
     </header>
 
     <main class="main">
         <!-- COMPTES RENDUS -->
-        <section id="view-cr" class="view active"></section>
+        <section id="view-cr" class="view"></section>
         <!-- COMMERCIAL -->
         <section id="view-com" class="view"></section>
         <!-- CONTRÔLE -->
         <section id="view-ctrl" class="view"></section>
         <!-- KPI (kpi.js) -->
-        <section id="view-kpi" class="view"></section>
+        <section id="view-kpi" class="view active"></section>
     </main>
 
     <script>
@@ -579,8 +579,9 @@
                     sessionStorage.setItem(CLE_CODE, code);
                     sessionStorage.setItem('kcm_ro_unlocked', '1');
                     authScreen.classList.add('hidden');
-                    loadReadOnlyData();
+                    // À la connexion : toujours les KPI du réseau, mois en cours.
                     document.dispatchEvent(new Event('kcm-deverrouille'));
+                    if (!kpiAffiche()) afficherVue('view-kpi');
                 } else {
                     alert(MESSAGES_CODE[r && r.erreur] || "❌ Code refusé.");
                     pinInput.select();
@@ -954,6 +955,7 @@
 
         async function loadReadOnlyData() {
             if (sessionStorage.getItem('kcm_ro_unlocked') !== '1') return;
+            if (kpiAffiche()) return;       // les fiches se chargent quand on ouvre leur onglet
             const club = clubSel.value;
             const cfg = CLUBS[club] || CLUBS['DUCOS'];
             const dates = getPeriodDates();
@@ -1093,10 +1095,12 @@
         }
 
         function afficherVue(id) {
+            const venaitDesKpi = kpiAffiche();
             document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.v === id));
             document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === id));
             document.body.classList.toggle('kpi-actif', id === 'view-kpi');
             document.dispatchEvent(new CustomEvent('kcm-vue', { detail: id }));
+            if (venaitDesKpi && id !== 'view-kpi') loadReadOnlyData();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
         document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -1113,8 +1117,7 @@
             dateEndInp.value = dateSel.value;
             monthSel.value = dateSel.value.slice(0, 7);
             syncDateInputsVisibility();
-            afficherVue('view-cr');
-            loadReadOnlyData();
+            afficherVue('view-cr');         // charge la fiche en quittant les KPI
         }
 
         const initToday = todayStr();
@@ -1177,6 +1180,6 @@
         };
     })();
     </script>
-    <script src="kpi.js"></script>
+    <script src="kpi.js?v=2"></script>
 </body>
 </html>
