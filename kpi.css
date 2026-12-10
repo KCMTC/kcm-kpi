@@ -92,6 +92,9 @@ body.kpi-actif .top-tabs { margin-top: 0; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.kpi-dates { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; }
+.kpi-dates input { flex: 1 1 0; min-width: 0; max-width: 170px; }
+.kpi-dates span { font-size: 12.5px; font-weight: 700; color: var(--kpi-encre-2); }
 .kpi-filtres select { flex: 0 1 170px; min-width: 0; }
 
 /* Groupes de cartes : en colonne sur téléphone, côte à côte sur ordinateur (bureau.css). */

@@ -40,7 +40,7 @@
     const moisCourant = () => aujourdHui().slice(0, 7);
     const anneeCourante = () => Number(moisCourant().slice(0, 4));
 
-    const etat = { vue: 'tableau', periode: 'mois', mois: moisCourant(), annee: anneeCourante(), semaine: null, club: 'RESEAU' };
+    const etat = { vue: 'tableau', periode: 'mois', mois: moisCourant(), annee: anneeCourante(), semaine: null, du: null, au: null, club: 'RESEAU' };
     const cacheAnnees = new Map();
     const cacheMois = new Map();
     let graphiques = new Map();
@@ -672,15 +672,40 @@
         return t;
     }
     const PREMIERE_SEMAINE = lundiDe(`${PREMIER_MOIS}-01`);
+    const PREMIER_JOUR = `${PREMIER_MOIS}-01`;
+    // Une plage de dates, découpée mois par mois : mois entier, ou jours d'un mois entamé.
+    function morceauxDe(du, au) {
+        const t = [];
+        for (let m = du.slice(0, 7); m <= au.slice(0, 7); m = decalerMois(m, 1)) {
+            const d1 = `${m}-01`, d2 = `${m}-${pad(joursDansMois(m))}`;
+            t.push(du <= d1 && au >= d2 ? { mois: m } : { du: du > d1 ? du : d1, au: au < d2 ? au : d2 });
+        }
+        return t;
+    }
+    const unAnAvant = s => s.mois ? { mois: decalerMois(s.mois, -12) } : { du: decalerAn(s.du), au: decalerAn(s.au) };
+    // « 3 nov. → 10 déc. 2026 » (l'année du début seulement si elle diffère).
+    const libPlage = (du, au) => du === au ? `${libJour(du)} ${du.slice(0, 4)}`
+        : `${libJour(du)}${du.slice(0, 4) !== au.slice(0, 4) ? ` ${du.slice(0, 4)}` : ''} → ${libJour(au)} ${au.slice(0, 4)}`;
 
     function periodeCourante() {
         const auj = aujourdHui();
         const mC = moisCourant();
+        if (etat.periode === 'libre') {
+            const du = etat.du, au = etat.au;
+            const segN = morceauxDe(du, au);
+            const nb = joursEntre(du, au).length;
+            // Aucun chiffre avant PREMIER_JOUR : pas de comparaison si N-1 commence plus tôt.
+            const comparable = decalerAn(du) >= PREMIER_JOUR;
+            return { type: 'libre', comparable, grain: nb <= 31 ? 'jour' : nb <= 120 ? 'semaine' : 'mois', prorata: segN.some(s => !s.mois),
+                du, au, fin: au, enCours: false, decaler: decalerAn,
+                segN, segN1: comparable ? segN.map(unAnAvant) : [], segN1Mois: null,
+                lib: libPlage(du, au), libN1: libPlage(decalerAn(du), decalerAn(au)) };
+        }
         if (etat.periode === 'semaine') {
             const du = etat.semaine, fin = decalerJour(du, 6);
             const au = fin < auj ? fin : auj;
             const n1du = decalerJour(du, -364), n1au = decalerJour(au, -364);
-            return { type: 'semaine', du, au, fin, enCours: fin >= auj, decaler: s => decalerJour(s, -364),
+            return { type: 'semaine', grain: 'jour', prorata: true, du, au, fin, enCours: fin >= auj, decaler: s => decalerJour(s, -364),
                 segN: [{ du, au }], segN1: [{ du: n1du, au: n1au }], segN1Mois: null,
                 lib: `Semaine du ${libJour(du)} au ${libJour(fin)} ${fin.slice(0, 4)}`,
                 libN1: `${libJour(n1du)} → ${libJour(n1au)} ${n1au.slice(0, 4)}` };
@@ -690,7 +715,7 @@
             const mois = Array.from({ length: 12 }, (_, k) => `${a}-${pad(k + 1)}`).filter(m => m <= mC);
             const j = new Date().getDate();
             const au = enCours ? auj : `${a}-12-31`;
-            return { type: 'annee', du: `${a}-01-01`, au, fin: `${a}-12-31`, enCours, mois, decaler: decalerAn,
+            return { type: 'annee', grain: 'mois', prorata: enCours, du: `${a}-01-01`, au, fin: `${a}-12-31`, enCours, mois, decaler: decalerAn,
                 // Mois en cours : objectifs au prorata des jours échus.
                 segN: mois.map(m => m === mC ? { mois: m, prorata: j / joursDansMois(m) } : { mois: m }),
                 segN1: mois.map(m => m === mC ? { du: decalerAn(`${m}-01`), au: decalerAn(auj) } : { mois: decalerMois(m, -12) }),
@@ -700,7 +725,7 @@
         const m = etat.mois, mN1 = decalerMois(m, -12), enCours = m === mC;
         const j = enCours ? new Date().getDate() : joursDansMois(m);
         const fin = `${m}-${pad(joursDansMois(m))}`;
-        return { type: 'mois', du: `${m}-01`, au: enCours ? auj : fin, fin, enCours, mois: [m], decaler: decalerAn,
+        return { type: 'mois', grain: 'jour', prorata: false, du: `${m}-01`, au: enCours ? auj : fin, fin, enCours, mois: [m], decaler: decalerAn,
             segN: [{ mois: m }],
             segN1: enCours ? [{ du: `${mN1}-01`, au: `${mN1}-${pad(Math.min(j, joursDansMois(mN1)))}` }] : [{ mois: mN1 }],
             segN1Mois: [{ mois: mN1 }],
@@ -724,9 +749,27 @@
                 nomN: courant ? `${j === 1 ? '1er' : `1er → ${j}`} ${MOIS_COURT[k]}` : libMoisCourt(x),
                 nomN1: courant ? `${j === 1 ? '1er' : `1er → ${j}`} ${MOIS_COURT[k]} ${y.slice(0, 4)}` : libMoisCourt(y), dernier };
         };
-        if (p.type === 'semaine' || (p.type === 'mois' && !parMois)) return joursEntre(p.du, p.fin).map(d => {
+        if (p.type === 'libre' && p.grain === 'mois') return p.segN.map(s => {
+            const m = s.mois || s.du.slice(0, 7), num = Number(m.slice(5)) - 1, s1 = unAnAvant(s);
+            return { etiq: { i: MOIS_INITIALE[num], c: MOIS_COURT[num], l: `${MOIS_COURT[num]} ${m.slice(2, 4)}` },
+                titre: s.mois ? libMois(m) : libPlage(s.du, s.au),
+                n: [s], n1: [s1], n1Mois: null, plage: s.mois ? [`${m}-01`, `${m}-${pad(joursDansMois(m))}`] : [s.du, s.au],
+                nomN: s.mois ? libMoisCourt(m) : libPlage(s.du, s.au), nomN1: s1.mois ? libMoisCourt(s1.mois) : libPlage(s1.du, s1.au) };
+        });
+        if (p.grain === 'semaine') {
+            const t = [];
+            for (let d = p.du; d <= p.au; d = decalerJour(lundiDe(d), 7)) {
+                const dim = decalerJour(lundiDe(d), 6), f = dim < p.au ? dim : p.au;
+                const d1 = decalerJour(d, -364), f1 = decalerJour(f, -364);
+                const lib = `${Number(d.slice(8, 10))}/${d.slice(5, 7)}`;
+                t.push({ etiq: { i: String(Number(d.slice(8, 10))), c: lib, l: lib }, titre: libPlage(d, f),
+                    n: [{ du: d, au: f }], n1: [{ du: d1, au: f1 }], n1Mois: null, plage: [d, f], nomN: libPlage(d, f), nomN1: libPlage(d1, f1) });
+            }
+            return t;
+        }
+        if (p.grain === 'jour' && !(p.type === 'mois' && parMois)) return joursEntre(p.du, p.fin).map(d => {
             const k = jourSemaine(d), d1 = decalerJour(d, -364), num = String(Number(d.slice(8, 10)));
-            return { etiq: p.type === 'mois' ? { i: num, c: num, l: num }
+            return { etiq: p.type !== 'semaine' ? { i: num, c: num, l: num }
                     : { i: JOURS_COURT[k][0].toUpperCase(), c: JOURS_COURT[k], l: `${JOURS_COURT[k]} ${num}` },
                 titre: `${NOMS_JOURS[k]} ${libJour(d)} ${d.slice(0, 4)}`,
                 n: d <= auj ? [{ du: d, au: d }] : null, n1: [{ du: d1, au: d1 }], n1Mois: null, plage: [d, d],
@@ -767,21 +810,24 @@
 
     async function chargerDonnees(p) {
         const a = Number(p.au.slice(0, 4));
+        const aDebut = Number(p.du.slice(0, 4));
+        const annees = Array.from({ length: Math.max(1, a - aDebut) }, (_, k) => a - 1 - k);     // en plus de l'année a
         const mC = moisCourant();
         const moisJours = new Set();
         const plage = (du, au) => joursEntre(du, au).forEach(d => moisJours.add(d.slice(0, 7)));
         [...p.segN, ...p.segN1].forEach(s => { if (!s.mois) plage(s.du, s.au); });
-        if (p.type !== 'annee') plage(p.du, p.fin);
-        if (p.type !== 'annee') plage(decalerJour(p.du, -364), decalerJour(p.fin, -364));
+        if (p.grain !== 'mois') plage(p.du, p.fin);
+        if (p.grain !== 'mois') plage(decalerJour(p.du, -364), decalerJour(p.fin, -364));
         const listeMois = [...moisJours].filter(m => m <= mC && m >= decalerMois(PREMIER_MOIS, -12));
         const [idx, idxAvant, releves, fq, ...joursMois] = await Promise.all([
-            chargerAnnee(a), chargerAnnee(a - 1).catch(() => new Map()), chargerBase().catch(() => []), chargerFrequentation(a).catch(() => null),
+            chargerAnnee(a), Promise.all(annees.map(x => chargerAnnee(x).catch(() => new Map()))),
+            chargerBase().catch(() => []), chargerFrequentation(Math.min(a, aDebut + 1)).catch(() => null),
             ...listeMois.map(m => chargerJours(m).catch(() => []))]);
         const jours = new Map(listeMois.map((m, k) => [m, joursMois[k]]));
         // Dernier jour de passages relevé par club.
         const finFreq = new Map(CLUBS.map(c => { const j = fq && fq.get(c.cle); return [c.cle, j && j.size ? [...j.keys()].sort().pop() : null]; }));
         return {
-            idx: new Map([...idxAvant, ...idx]), releves, fq, finFreq,
+            idx: new Map([...idxAvant.reverse().flatMap(x => [...x]), ...idx]), releves, fq, finFreq,
             joursDe(cle, du, au) {
                 const t = [];
                 for (let m = du.slice(0, 7); m <= au.slice(0, 7); m = decalerMois(m, 1)) {
@@ -830,9 +876,9 @@
         return morceaux.length === 1 ? morceaux[0] : sommeIndicateurs(morceaux);
     }
 
-    // Base adhérente à la fin de la période (dernier relevé connu pour une semaine).
+    // Base adhérente à la fin de la période (dernier relevé connu pour une semaine ou une période libre).
     function baseFin(D, cle, p) {
-        if (p.type !== 'semaine') return baseFinMois(D.releves, cle, (p.au < p.fin ? p.au : p.fin).slice(0, 7));
+        if (p.type !== 'semaine' && p.type !== 'libre') return baseFinMois(D.releves, cle, (p.au < p.fin ? p.au : p.fin).slice(0, 7));
         if (cle === 'RESEAU') {
             const v = CLUBS.map(c => baseFin(D, c.cle, p));
             return v.every(x => x) ? { actifs: somme(v.map(x => x.actifs)), date: v.map(x => x.date).sort().pop() } : null;
@@ -868,7 +914,7 @@
         const nbJ = joursEntre(p.du, p.fin).length;
         const jEchus = joursEntre(p.du, p.au).length;
         const libRef = p.libN1;
-        const mensuel = p.type !== 'semaine';
+        const mensuel = p.type === 'mois' || p.type === 'annee';
         const nomFin = { semaine: 'fin de semaine', mois: 'fin de mois', annee: 'fin d\'année' }[p.type];
         const parClub = CLUBS.map(c => ({ c, i: indicSegments(D, c.cle, p.segN), ref: indicSegments(D, c.cle, p.segN1) }));
 
@@ -881,19 +927,24 @@
         });
         const graphique = (titre, s, fmt, euros, obj) => placeGraphique({ type: 'mois', titre, euros, fmt, couleur: VERT_N, ecarts: true,
             n: s.n, n1: s.n1, obj, etiquettes, titres: B.map(b => b.titre), nomsN: B.map(b => b.nomN), nomsN1: B.map(b => b.nomN1) });
-        const parQuoi = p.type === 'annee' ? 'par mois' : 'par jour';
-        const noteEvol = p.type === 'semaine'
+        const parQuoi = { jour: 'par jour', semaine: 'par semaine', mois: 'par mois' }[p.grain];
+        const noteEvol = p.grain === 'semaine'
+            ? 'Chaque semaine à côté de la même semaine un an plus tôt. Touchez une semaine pour voir les chiffres.'
+            : p.type === 'libre' && p.grain === 'mois' ? 'Chaque mois à côté du même mois un an plus tôt (mêmes jours pour un mois incomplet).'
+            : p.type === 'semaine'
             ? 'Chaque jour à côté du même jour de la semaine un an plus tôt. Au-dessus : l\'écart en %.'
-            : p.type === 'mois' ? 'Chaque jour à côté du même jour de la semaine un an plus tôt (un lundi avec un lundi). Touchez un jour pour voir les chiffres.'
+            : p.grain === 'jour' ? 'Chaque jour à côté du même jour de la semaine un an plus tôt (un lundi avec un lundi). Touchez un jour pour voir les chiffres.'
             : `Chaque mois à côté du même mois un an plus tôt${p.enCours ? ' (mêmes jours pour le mois en cours)' : ''}. Au-dessus : l'écart en %.`;
-        const itemsEvol = [{ nom: p.type === 'semaine' ? 'Semaine affichée' : p.type === 'annee' ? String(etat.annee) : 'Mois affiché', couleur: VERT_N },
+        const itemsEvol = [{ nom: p.type === 'semaine' ? 'Semaine affichée' : p.type === 'annee' ? String(etat.annee) : p.type === 'libre' ? 'Période affichée' : 'Mois affiché', couleur: VERT_N },
             { nom: 'Un an plus tôt (N-1)', couleur: GRIS_N1 }, ];
         const legendeSimple = legende(itemsEvol);
-        const legendeEvol = legende([...itemsEvol, ...(p.type === 'annee' ? [{ nom: 'Objectif', couleur: '#0f172a', trait: true }] : [])]);
-        const objSerie = k => p.type === 'annee' ? B.map(b => b.n ? indicSegments(D, cle, b.n)[k] : null) : null;
+        const legendeEvol = legende([...itemsEvol, ...(p.grain === 'mois' ? [{ nom: 'Objectif', couleur: '#0f172a', trait: true }] : [])]);
+        const objSerie = k => p.grain === 'mois' ? B.map(b => b.n ? indicSegments(D, cle, b.n)[k] : null) : null;
 
         // ---- En-tête
         const note = p.type === 'mois' ? noteSource(r, etat.mois)
+            : p.type === 'libre'
+                ? `<p class="kpi-note">Du ${libJour(p.du)} ${p.du.slice(0, 4)} au ${libJour(p.au)} ${p.au.slice(0, 4)}, ${p.comparable ? `comparé aux mêmes dates un an plus tôt (${esc(libRef)})` : 'sans total comparé : les chiffres ne remontent qu\'à janvier 2025'}.</p>`
             : p.type === 'semaine'
                 ? `<p class="kpi-note">Du lundi ${libJour(p.du)} au dimanche ${libJour(p.fin)}, repris des fiches journalières ; comparé à la même semaine un an plus tôt (${esc(libRef)}).</p>`
                 : `<p class="kpi-note">Cumul ${p.enCours ? `du 1er janvier au ${libJour(p.au)}` : 'de l\'année'}, comparé à ${esc(libRef)}.</p>`;
@@ -908,7 +959,7 @@
         const origines = ORIGINES.map(([k, , nom]) => ({ nom, valeur: r[k] })).filter(o => fini(o.valeur));
         const totalOrig = somme(origines.map(o => o.valeur));
         const pctObjIns = r.objIns && fini(r.ins) ? 100 * r.ins / r.objIns : null;
-        const libObj = o => o ? `de l'objectif (${fmtEnt(o)}${p.type === 'semaine' || (p.type === 'annee' && p.enCours) ? ' au prorata' : ''})` : 'objectif non saisi';
+        const libObj = o => o ? `de l'objectif (${fmtEnt(o)}${p.prorata ? ' au prorata' : ''})` : 'objectif non saisi';
         h += `<div class="card kpi-ventes">
             <div class="card-head"><h3>Inscriptions</h3><span class="kpi-sec">${jEchus} jour${jEchus > 1 ? 's' : ''}${p.enCours ? ` échu${jEchus > 1 ? 's' : ''}` : ''}</span></div>
             <div class="kpi-ventes-corps">
@@ -979,7 +1030,7 @@
                 <div class="kpi-ca-lignes">
                     <div><span>Écart vs ${esc(libRef)}</span><b>${badgeEcart(pEnc)}</b></div>
                     ${fini(ref.enc) ? `<div><span>${esc(libRef)}</span><b class="kpi-sec">${fmtEur(ref.enc)}</b></div>` : ''}
-                    <div><span>Objectif${p.type === 'semaine' || (p.type === 'annee' && p.enCours) ? ' (prorata)' : ''}</span><b>${r.objEnc ? `${fmtEur(r.objEnc)}${fini(r.enc) ? ` · ${fmtPct(100 * r.enc / r.objEnc)}` : ''}` : '<span class="kpi-sec">non saisi</span>'}</b></div>
+                    <div><span>Objectif${p.prorata ? ' (prorata)' : ''}</span><b>${r.objEnc ? `${fmtEur(r.objEnc)}${fini(r.enc) ? ` · ${fmtPct(100 * r.enc / r.objEnc)}` : ''}` : '<span class="kpi-sec">non saisi</span>'}</b></div>
                     ${cumul}
                     ${fini(r.enc) ? `<div><span>Moyenne par jour</span><b>${fmtEur(r.enc / jEchus)}</b></div>` : ''}
                     ${p.enCours && fini(r.enc) && r.nbJoursEnc >= 3 && jEchus < nbJ ? `<div><span>Au rythme actuel</span><b>~${fmtEur(r.enc / jEchus * nbJ)}</b></div>` : ''}
@@ -1040,7 +1091,7 @@
                         ${stat(fini(r.cn) ? `${cnEstime && !r.cnPart ? '≈ ' : ''}${fmtSigne(r.cn)}` : '–', 'cartes nettes')}
                         ${stat(fmtEnt(r.ins), 'inscriptions')}
                         ${stat(fmtEnt(r.departs), 'départs')}
-                        ${fini(r.objCn) ? stat(fmtSigne(Math.round(r.objCn)), `objectif cartes nettes${p.type === 'semaine' || (p.type === 'annee' && p.enCours) ? ' (prorata)' : ''}`) : ''}
+                        ${fini(r.objCn) ? stat(fmtSigne(Math.round(r.objCn)), `objectif cartes nettes${p.prorata ? ' (prorata)' : ''}`) : ''}
                         ${ecartCn != null ? stat(`${ref.cnReparti ? '≈ ' : ''}${fmtSigne(ref.cn)}`, `cartes nettes ${esc(libRef)}`) : ''}
                     </div>
                     ${reseau ? barresH(parClub.slice().sort((x, y) => (y.i.departs || 0) - (x.i.departs || 0)).map(x => ({
@@ -1073,8 +1124,8 @@
             });
             const fN1 = B.map(b => {
                 const au = b.n && b.plage[1] > auF ? auF : b.plage[1];
-                return au >= b.plage[0] ? passagesPlage(D, clesFreq, p.type !== 'annee' ? decalerJour(b.plage[0], -364) : decalerAn(b.plage[0]),
-                    p.type !== 'annee' ? decalerJour(au, -364) : decalerAn(au)) : null;
+                return au >= b.plage[0] ? passagesPlage(D, clesFreq, p.grain !== 'mois' ? decalerJour(b.plage[0], -364) : decalerAn(b.plage[0]),
+                    p.grain !== 'mois' ? decalerJour(au, -364) : decalerAn(au)) : null;
             });
             const complet = auF >= p.fin;
             h += `<div class="kpi-rangee kpi-rangee-ca">
@@ -1170,7 +1221,7 @@
         }
 
         // ---- Jour par jour (semaine, mois) ou mois par mois (année)
-        h += p.type === 'annee' ? tableauMois(D, cle, sc) : tableauJours(D, cle, sc, p);
+        h += p.type === 'annee' ? tableauMois(D, cle, sc) : p.grain === 'mois' ? tableauMorceaux(D, cle, p, r, ref) : tableauJours(D, cle, sc, p);
 
         // ---- Détail complet par club (réseau)
         if (reseau) {
@@ -1239,7 +1290,7 @@
         ].filter(([nom, f]) => nom === 'Inscr.' || parJour.some(d => d.a && fini(f(d)) && f(d) !== 0));
         const cliquable = d => cle !== 'RESEAU' && d.date >= PREMIERE_FICHE && d.date <= aujourdHui();
         const valeur = (f, d, euros) => { const v = f(d); return fini(v) && v !== 0 ? (euros ? fmtEur(v) : fmtEnt(v)) : ''; };
-        const jourLib = d => `${JOURS_COURT[jourSemaine(d.date)]} ${Number(d.date.slice(8, 10))}`;
+        const jourLib = d => `${JOURS_COURT[jourSemaine(d.date)]} ${p.type === 'libre' ? libJour(d.date) : Number(d.date.slice(8, 10))}`;
         return `<div class="card"><div class="card-head"><h3>Jour par jour</h3><span class="kpi-sec">${parJour.filter(d => d.a).length} jour(s) rempli(s)</span></div>
             <details class="kpi-details-inter" open><summary>Tableau des jours</summary><div class="kpi-defile"><table class="kpi-table">
             <thead><tr><th>Jour</th>${cols.map(([n]) => `<th>${n}</th>`).join('')}</tr></thead><tbody>
@@ -1250,6 +1301,19 @@
             ${cle !== 'RESEAU' && parJour.some(cliquable) ? '<p class="kpi-note" style="margin-top:8px">Touchez un jour pour ouvrir sa fiche journalière.</p>' : ''}
             ${cle === 'RESEAU' ? '<p class="kpi-note" style="margin-top:8px">Somme des trois clubs. Choisissez un club pour ouvrir la fiche d\'un jour.</p>' : ''}
             </details></div>`;
+    }
+
+    // Longue période libre : une ligne par mois (ou partie de mois).
+    function tableauMorceaux(D, cle, p, r, ref) {
+        const ligne = (lib, i, n1, cls = '') => `<tr class="${cls}"><td>${esc(lib)}</td>
+            <td>${fmtEur(i.enc)}</td><td>${badgeEcart(pctEcart(i.enc, n1.enc))}</td>
+            <td class="fort">${fmtEnt(i.ins)}</td><td>${badgeEcart(pctEcart(i.ins, n1.ins))}</td>
+            <td>${fini(i.cn) ? fmtSigne(i.cn) : '–'}</td><td>${fmtEnt(i.visites)}</td><td>${fmtEnt(i.sd)}</td></tr>`;
+        return `<div class="card"><div class="card-head"><h3>Mois par mois</h3></div><div class="kpi-defile"><table class="kpi-table">
+            <thead><tr><th>Mois</th><th>Encaiss.</th><th>vs N-1</th><th>Inscr.</th><th>vs N-1</th><th>Cartes nettes</th><th>Visites</th><th>SD</th></tr></thead><tbody>
+            ${ligne('Total', r, ref, 'total')}
+            ${seaux(p).map(b => ligne(b.nomN, indicSegments(D, cle, b.n), indicSegments(D, cle, b.n1))).join('')}
+            </tbody></table></div></div>`;
     }
 
     // Tableau de l'année, mois par mois (façon feuille annuelle).
@@ -1400,6 +1464,12 @@
                 <button type="button" data-periode="semaine">Semaine</button>
                 <button type="button" data-periode="mois">Mois</button>
                 <button type="button" data-periode="annee">Année</button>
+                <button type="button" data-periode="libre">Période</button>
+            </div>
+            <div class="kpi-dates" style="display:none">
+                <input type="date" data-date="du" aria-label="Du">
+                <span>au</span>
+                <input type="date" data-date="au" aria-label="Au">
             </div>
             <div class="kpi-nav">
                 <button type="button" data-pas="-1" aria-label="Période précédente">‹</button>
@@ -1416,6 +1486,9 @@
     const libPeriode = vue.querySelector('.kpi-periode');
     const choixPeriode = vue.querySelector('.kpi-choix-periode');
     const choixClub = vue.querySelector('.kpi-choix-club');
+    const navPeriode = vue.querySelector('.kpi-nav');
+    const choixDates = vue.querySelector('.kpi-dates');
+    const champsDate = [...choixDates.querySelectorAll('input')];
 
     // Période réellement naviguée : la saisie se fait toujours par mois.
     const typePeriode = () => etat.vue === 'saisie' ? 'mois' : etat.periode;
@@ -1428,6 +1501,15 @@
         if (etat.mois > dernierMois) etat.mois = dernierMois;
         if (etat.semaine > lundiDe(aujourdHui())) etat.semaine = lundiDe(aujourdHui());
         if (etat.annee > anneeCourante()) etat.annee = anneeCourante();
+        navPeriode.style.display = t === 'libre' ? 'none' : '';
+        choixDates.style.display = t === 'libre' ? '' : 'none';
+        if (t === 'libre') {
+            champsDate.forEach(c => {
+                c.min = PREMIER_JOUR;
+                c.max = aujourdHui();
+                if (c.value !== etat[c.dataset.date]) c.value = etat[c.dataset.date];
+            });
+        }
         if (t === 'semaine') {
             const fin = decalerJour(etat.semaine, 6);
             libPeriode.textContent = `${libJour(etat.semaine)} → ${libJour(fin)} ${fin.slice(0, 4)}`;
@@ -1467,9 +1549,14 @@
         if (type === etat.periode) return;
         const auj = aujourdHui();
         // Jour de référence de la période actuelle (sa fin, sans dépasser aujourd'hui).
-        const fin = etat.periode === 'semaine' ? decalerJour(etat.semaine, 6)
+        const fin = etat.periode === 'libre' ? etat.au : etat.periode === 'semaine' ? decalerJour(etat.semaine, 6)
             : etat.periode === 'mois' ? `${etat.mois}-${pad(joursDansMois(etat.mois))}` : `${etat.annee}-12-31`;
         const ref = fin < auj ? fin : auj;
+        if (type === 'libre') {
+            const debut = etat.periode === 'semaine' ? etat.semaine : etat.periode === 'mois' ? `${etat.mois}-01` : `${etat.annee}-01-01`;
+            etat.du = debut < PREMIER_JOUR ? PREMIER_JOUR : debut;
+            etat.au = ref;
+        }
         etat.periode = type;
         etat.semaine = lundiDe(ref);
         etat.mois = ref.slice(0, 7);
@@ -1509,6 +1596,21 @@
             return;
         }
         if (t.dataset.fiche && etat.club !== 'RESEAU') P.ouvrirFiche(etat.club, t.dataset.fiche);
+    });
+    // Dates d'une période libre. Une date hors limites (année en cours de frappe,
+    // par exemple) est ignorée, puis remise en quittant le champ.
+    champsDate.forEach(c => {
+        c.addEventListener('change', () => {
+            const v = c.value, k = c.dataset.date;
+            if (!v || v < PREMIER_JOUR || v > aujourdHui() || v === etat[k]) return;
+            etat[k] = v;
+            if (etat.du > etat.au) etat[k === 'du' ? 'au' : 'du'] = v;
+            etat.mois = etat.au.slice(0, 7);
+            etat.annee = Number(etat.au.slice(0, 4));
+            etat.semaine = lundiDe(etat.au);
+            afficher();
+        });
+        c.addEventListener('blur', () => { c.value = etat[c.dataset.date]; });
     });
     vue.addEventListener('submit', e => {
         const form = e.target.closest && e.target.closest('form.kpi-saisie');
