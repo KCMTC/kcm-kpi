@@ -53,6 +53,8 @@
     const fini = v => typeof v === 'number' && isFinite(v);
     const fmtEnt = v => fini(v) ? Math.round(v).toLocaleString('fr-FR') : '–';
     const fmtEur = v => fini(v) ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '–';
+    // Résiliations que la fiche journalière ne compte pas (mêmes règles que l'extension).
+    const RESIL_NON_COMPTEES = ['changement de formule', 'mise en recouvrement', 'annulation avant date d\'effet', 'résiliation d\'office', 'cession', 'résiliation faite par Maylis'];
     const fmtPct = v => fini(v) ? `${Math.round(v)} %` : '–';
     const fmtSigne = v => fini(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtEnt(Math.abs(v))}` : '–';
     const fmtMoy = v => !fini(v) ? '–' : Math.abs(v) < 10 ? v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : fmtEnt(v);
@@ -1069,11 +1071,18 @@
         // Cartes nettes : résultat final quand il est saisi, approximation sinon.
         const cnEstime = !r.cnFinal;
         const ecartCn = fini(r.cn) && fini(ref.cn) ? r.cn - ref.cn : null;
+        const libFinal = 'Dès que le résultat final est mis dans Saisie, il remplace cette estimation.';
         const noteCn = r.cnReparti
-            ? 'Approximation : inscriptions de la période, moins les départs du mois répartis par jour.'
-            : !cnEstime ? 'Résultat final saisi. Départs = inscriptions − cartes nettes.'
-            : r.cnPart ? 'Résultats finaux des mois terminés ; approximation pour les mois pas encore saisis.'
-            : 'Approximation : inscriptions − résiliations relevées dans les fiches, en attendant le résultat final (à mettre dans Saisie).';
+            ? '<b>Estimation.</b> Les départs du mois sont répartis par jour, faute de détail pour cette période.'
+            : !cnEstime ? '<b>Résultat final saisi.</b> Les départs en sont déduits : inscriptions − cartes nettes.'
+            : r.cnPart ? '<b>En partie estimé.</b> Les mois terminés donnent le résultat final ; pour les autres, les départs sont les résiliations relevées dans les fiches journalières.'
+            : `<b>Estimation.</b> Les départs sont les résiliations relevées dans les fiches journalières. ${libFinal}`;
+        const objCn = fini(r.objCn) ? Math.round(r.objCn) : null;
+        const tonCn = v => fini(v) ? (v < 0 ? 'baisse' : v > 0 ? 'hausse' : '') : '';
+        const lireCn = (v, estime) => fini(v) ? `${estime ? '≈ ' : ''}${fmtSigne(v)}` : '–';
+        const manqueCn = objCn != null && fini(r.cn) ? objCn - r.cn : null;
+        const compteCn = (valeur, nom, classe = '') => `<div class="kpi-cn-case ${classe}"><b>${valeur}</b><span>${nom}</span></div>`;
+        const nomCartes = n => `${fmtEnt(n)} carte${n > 1 ? 's' : ''}`;
         h += `<div class="kpi-rangee">
             <div class="card">
                 <div class="card-head"><h3>Évolution de la base adhérente</h3><span class="kpi-sec">${baseActuelle ? `${fmtEnt(baseActuelle.actifs)} actifs au ${fmtDate(baseActuelle.date).slice(0, 5)}` : fini(r.cn) ? `${fmtSigne(r.cn)} cartes nettes` : ''}</span></div>
@@ -1088,20 +1097,21 @@
                     : '<p class="kpi-vide">Pas encore de cartes nettes pour cette année.</p>'}
             </div>
             <div class="card">
-                <div class="card-head"><h3>Cartes nettes et résiliations</h3><span class="kpi-sec">${fini(r.cn) ? (cnEstime ? (r.cnPart ? 'en partie estimé' : 'estimation') : 'résultat final') : ''}</span></div>
+                <div class="card-head"><h3>Cartes nettes</h3><span class="kpi-sec">${fini(r.cn) ? (cnEstime ? (r.cnPart ? 'en partie estimé' : 'estimation') : 'résultat final') : ''}</span></div>
                 ${fini(r.cn) || fini(r.departs) ? `
-                    <div class="kpi-stats kpi-stats-ligne">
-                        ${stat(fini(r.cn) ? `${cnEstime && !r.cnPart ? '≈ ' : ''}${fmtSigne(r.cn)}` : '–', 'cartes nettes')}
-                        ${stat(fmtEnt(r.ins), 'inscriptions')}
-                        ${stat(fmtEnt(r.departs), 'départs')}
-                        ${fini(r.objCn) ? stat(fmtSigne(Math.round(r.objCn)), `objectif cartes nettes${p.prorata ? ' (prorata)' : ''}`) : ''}
-                        ${ecartCn != null ? stat(`${ref.cnReparti ? '≈ ' : ''}${fmtSigne(ref.cn)}`, `cartes nettes ${esc(libRef)}`) : ''}
+                    <div class="kpi-cn">
+                        ${compteCn(fmtEnt(r.ins), 'inscriptions')}<i>−</i>
+                        ${compteCn(fmtEnt(r.departs), 'départs')}<i>=</i>
+                        ${compteCn(lireCn(r.cn, cnEstime && !r.cnPart), 'cartes nettes', `total ${tonCn(r.cn)}`)}
                     </div>
-                    ${reseau ? barresH(parClub.slice().sort((x, y) => (y.i.departs || 0) - (x.i.departs || 0)).map(x => ({
-                        nom: x.c.court, pastille: x.c.couleur, valeur: x.i.departs,
-                        sous: `départs${fini(x.i.cn) ? ` · cartes nettes <b>${fmtSigne(x.i.cn)}</b>` : ''}`
-                    })), SAUMON, fmtEnt) : ''}
-                    <p class="kpi-note" style="margin-top:8px">${noteCn}${fini(r.resil) && r.departs !== r.resil ? ` Résiliations relevées dans les fiches : ${fmtEnt(r.resil)} (hors changements de formule, recouvrement et office).` : ''}</p>`
+                    ${objCn != null ? `<div class="kpi-cn-ligne"><span>Objectif${p.prorata ? ' (prorata)' : ''}</span><b>${fmtSigne(objCn)}</b>${manqueCn == null ? '' : manqueCn > 0 ? `<em class="baisse">il manque ${nomCartes(manqueCn)}</em>` : '<em class="hausse">objectif atteint</em>'}</div>` : ''}
+                    ${ecartCn != null ? `<div class="kpi-cn-ligne"><span>Un an plus tôt <small>(${esc(libRef)})</small></span><b>${lireCn(ref.cn, ref.cnReparti)}</b><em class="${tonCn(ecartCn)}">${ecartCn ? `${nomCartes(Math.abs(ecartCn))} de ${ecartCn > 0 ? 'plus' : 'moins'}` : 'identique'}</em></div>` : ''}
+                    ${reseau ? `<table class="kpi-table kpi-cn-clubs"><thead><tr><th>Club</th><th>Inscr.</th><th>Départs</th><th>Cartes</th><th>Objectif</th></tr></thead><tbody>${parClub.map(x => `
+                        <tr><td><i class="kpi-pastille" style="background:${x.c.couleur}"></i>${esc(x.c.court)}</td><td>${fmtEnt(x.i.ins)}</td><td>${fmtEnt(x.i.departs)}</td><td class="fort ${tonCn(x.i.cn)}">${fini(x.i.cn) ? fmtSigne(x.i.cn) : '–'}</td><td>${fini(x.i.objCn) ? fmtSigne(Math.round(x.i.objCn)) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
+                    <div class="kpi-cn-note">
+                        <p>${noteCn}${!cnEstime && fini(r.resil) && r.departs !== r.resil ? ` Résiliations relevées dans les fiches : ${fmtEnt(r.resil)}.` : ''}</p>
+                        ${fini(r.resil) ? `<p><b>Résiliations non comptées dans les fiches :</b></p><ul>${RESIL_NON_COMPTEES.map(m => `<li>${m}</li>`).join('')}</ul>` : ''}
+                    </div>`
                     : '<p class="kpi-vide">Ni résultat final ni résiliations relevées pour cette période.</p>'}
             </div></div>`;
 
@@ -1528,7 +1538,7 @@
         const syn = [
             [t(`${reseau ? 'Rapport réseau' : club(cle).court} | ${p.lib}`, 'titre')],
             [t(`${p.enCours ? `Période en cours, chiffres jusqu'au ${fmtDate(p.au)}. ` : ''}N-1 = ${p.libN1}${p.comparable === false ? ' (pas de chiffres avant janvier 2025)' : ''}.`, 'note')],
-            [t(`Exporté le ${fmtDate(aujourdHui())}. Les totaux suivent les résultats finaux saisis : la somme des jours peut être différente.${col[0].i.cnFinal ? '' : ' Cartes nettes : estimation en attendant le résultat final.'}`, 'note')],
+            [t(`Exporté le ${fmtDate(aujourdHui())}. Les totaux suivent les résultats finaux saisis : la somme des jours peut être différente.${col[0].i.cnFinal ? '' : ' Cartes nettes : estimation en attendant le résultat final. Résiliations non comptées dans les fiches : ' + RESIL_NON_COMPTEES.join(', ') + '.'}`, 'note')],
             [],
             [t('', 'entete'), ...trois((x, k) => t(k ? '' : x.c.court, 'entete'))],
             [t('Indicateur', 'entete'), ...trois((x, k) => t(['Période', 'N-1', 'Écart'][k], 'entete'))]

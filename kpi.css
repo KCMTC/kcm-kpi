@@ -455,3 +455,32 @@ body.kpi-impression .kpi-long .kpi-table { font-size: 8.5px; }
 body.kpi-impression .kpi-table:has(th:nth-child(14)) { font-size: 7.4px; letter-spacing: -0.02em; }
 body.kpi-impression .kpi-table:has(th:nth-child(14)) th,
 body.kpi-impression .kpi-table:has(th:nth-child(14)) td { padding: 2.5px 1.5px; }
+/* Cartes nettes : le calcul posé (inscriptions − départs = cartes nettes). */
+.kpi-cn { display: flex; align-items: stretch; gap: 8px; margin: 4px 0 10px; }
+.kpi-cn > i { align-self: center; font-style: normal; font-size: 20px; font-weight: 800; color: var(--kpi-discret); }
+.kpi-cn-case { flex: 1 1 0; min-width: 0; padding: 10px 4px; border-radius: 10px; background: var(--kpi-piste); text-align: center; line-height: 1.2; }
+.kpi-cn-case b { display: block; font-size: 23px; font-weight: 800; color: var(--kpi-encre); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kpi-cn-case span { font-size: 12px; color: var(--kpi-encre-2); }
+.kpi-cn-case.total { flex-grow: 1.35; border: 1.5px solid var(--kpi-axe); background: #fff; }
+.kpi-cn-case.total.baisse { border-color: #fecaca; background: #fef2f2; }
+.kpi-cn-case.total.hausse { border-color: #bbf7d0; background: #f0fdf4; }
+.kpi-cn-case.total.baisse b, .kpi-cn-ligne em.baisse, .kpi-cn-clubs td.baisse { color: var(--kpi-baisse); }
+.kpi-cn-case.total.hausse b, .kpi-cn-ligne em.hausse, .kpi-cn-clubs td.hausse { color: var(--kpi-hausse); }
+.kpi-cn-ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 0; border-top: 1px solid var(--kpi-grille); font-size: 13.5px; color: var(--kpi-encre-2); }
+.kpi-cn-ligne span { flex: 1 1 auto; }
+.kpi-cn-ligne b { color: var(--kpi-encre); font-variant-numeric: tabular-nums; }
+.kpi-cn-ligne em { margin-left: auto; min-width: 130px; text-align: right; font-style: normal; font-weight: 700; }
+.kpi-cn-clubs { width: 100%; margin-top: 6px; }
+.kpi-cn-clubs td.fort { font-weight: 800; }
+.kpi-cn-clubs .kpi-pastille { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.kpi-cn-note { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #f8fafc; font-size: 12.5px; line-height: 1.4; color: var(--kpi-encre-2); }
+.kpi-cn-note p { margin: 0; }
+.kpi-cn-note p + p { margin-top: 6px; }
+.kpi-cn-note ul { margin: 3px 0 0; padding-left: 18px; columns: 2; column-gap: 20px; }
+.kpi-cn-note li { break-inside: avoid; }
+@media (max-width: 600px) { .kpi-cn-note ul { columns: 1; } .kpi-cn-case b { font-size: 20px; } .kpi-cn { gap: 5px; } .kpi-cn-clubs { font-size: 11.5px; } .kpi-cn-clubs th, .kpi-cn-clubs td { padding: 6px 5px; } .kpi-cn-ligne em { min-width: 112px; } }
+body.kpi-impression .kpi-cn-case b { font-size: 18px; }
+body.kpi-impression .kpi-cn-ligne { font-size: 11px; padding: 3px 0; }
+body.kpi-impression .kpi-cn-ligne em { min-width: 95px; }
+body.kpi-impression .kpi-cn-note { font-size: 10.5px; padding: 6px 8px; }
+body.kpi-impression .kpi-cn-note ul { columns: 2; }
