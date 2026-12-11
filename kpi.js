@@ -1073,16 +1073,16 @@
         const ecartCn = fini(r.cn) && fini(ref.cn) ? r.cn - ref.cn : null;
         const libFinal = 'Dès que le résultat final est mis dans Saisie, il remplace cette estimation.';
         const noteCn = r.cnReparti
-            ? '<b>Estimation.</b> Les départs du mois sont répartis par jour, faute de détail pour cette période.'
-            : !cnEstime ? '<b>Résultat final saisi.</b> Les départs en sont déduits : inscriptions − cartes nettes.'
-            : r.cnPart ? '<b>En partie estimé.</b> Les mois terminés donnent le résultat final ; pour les autres, les départs sont les résiliations relevées dans les fiches journalières.'
-            : `<b>Estimation.</b> Les départs sont les résiliations relevées dans les fiches journalières. ${libFinal}`;
+            ? '<b>Estimation.</b> Les résiliations du mois sont réparties par jour, faute de détail pour cette période.'
+            : !cnEstime ? '<b>Résultat final saisi.</b> Les résiliations en sont déduites : inscriptions − cartes nettes.'
+            : r.cnPart ? '<b>En partie estimé.</b> Les mois terminés donnent le résultat final ; pour les autres, les résiliations sont celles relevées dans les fiches journalières.'
+            : `<b>Estimation.</b> Les résiliations sont celles relevées dans les fiches journalières. ${libFinal}`;
         const objCn = fini(r.objCn) ? Math.round(r.objCn) : null;
         const tonCn = v => fini(v) ? (v < 0 ? 'baisse' : v > 0 ? 'hausse' : '') : '';
         const lireCn = (v, estime) => fini(v) ? `${estime ? '≈ ' : ''}${fmtSigne(v)}` : '–';
         const manqueCn = objCn != null && fini(r.cn) ? objCn - r.cn : null;
         const compteCn = (valeur, nom, classe = '') => `<div class="kpi-cn-case ${classe}"><b>${valeur}</b><span>${nom}</span></div>`;
-        const nomCartes = n => `${fmtEnt(n)} carte${n > 1 ? 's' : ''}`;
+        const nomAbos = n => `${fmtEnt(n)} abonnement${n > 1 ? 's' : ''}`;
         h += `<div class="kpi-rangee">
             <div class="card">
                 <div class="card-head"><h3>Évolution de la base adhérente</h3><span class="kpi-sec">${baseActuelle ? `${fmtEnt(baseActuelle.actifs)} actifs au ${fmtDate(baseActuelle.date).slice(0, 5)}` : fini(r.cn) ? `${fmtSigne(r.cn)} cartes nettes` : ''}</span></div>
@@ -1101,12 +1101,12 @@
                 ${fini(r.cn) || fini(r.departs) ? `
                     <div class="kpi-cn">
                         ${compteCn(fmtEnt(r.ins), 'inscriptions')}<i>−</i>
-                        ${compteCn(fmtEnt(r.departs), 'départs')}<i>=</i>
+                        ${compteCn(fmtEnt(r.departs), 'résiliations')}<i>=</i>
                         ${compteCn(lireCn(r.cn, cnEstime && !r.cnPart), 'cartes nettes', `total ${tonCn(r.cn)}`)}
                     </div>
-                    ${objCn != null ? `<div class="kpi-cn-ligne"><span>Objectif${p.prorata ? ' (prorata)' : ''}</span><b>${fmtSigne(objCn)}</b>${manqueCn == null ? '' : manqueCn > 0 ? `<em class="baisse">il manque ${nomCartes(manqueCn)}</em>` : '<em class="hausse">objectif atteint</em>'}</div>` : ''}
-                    ${ecartCn != null ? `<div class="kpi-cn-ligne"><span>Un an plus tôt <small>(${esc(libRef)})</small></span><b>${lireCn(ref.cn, ref.cnReparti)}</b><em class="${tonCn(ecartCn)}">${ecartCn ? `${nomCartes(Math.abs(ecartCn))} de ${ecartCn > 0 ? 'plus' : 'moins'}` : 'identique'}</em></div>` : ''}
-                    ${reseau ? `<table class="kpi-table kpi-cn-clubs"><thead><tr><th>Club</th><th>Inscr.</th><th>Départs</th><th>Cartes</th><th>Objectif</th></tr></thead><tbody>${parClub.map(x => `
+                    ${objCn != null ? `<div class="kpi-cn-ligne"><span>Objectif${p.prorata ? ' (prorata)' : ''}</span><b>${fmtSigne(objCn)}</b>${manqueCn == null ? '' : manqueCn > 0 ? `<em class="baisse">il manque ${nomAbos(manqueCn)}</em>` : '<em class="hausse">objectif atteint</em>'}</div>` : ''}
+                    ${ecartCn != null ? `<div class="kpi-cn-ligne"><span>Un an plus tôt <small>(${esc(libRef)})</small></span><b>${lireCn(ref.cn, ref.cnReparti)}</b><em class="${tonCn(ecartCn)}">${ecartCn ? `${nomAbos(Math.abs(ecartCn))} de ${ecartCn > 0 ? 'plus' : 'moins'}` : 'identique'}</em></div>` : ''}
+                    ${reseau ? `<table class="kpi-table kpi-cn-clubs"><thead><tr><th>Club</th><th>Inscr.</th><th>Résil.</th><th>Cartes nettes</th><th>Obj.</th></tr></thead><tbody>${parClub.map(x => `
                         <tr><td><i class="kpi-pastille" style="background:${x.c.couleur}"></i>${esc(x.c.court)}</td><td>${fmtEnt(x.i.ins)}</td><td>${fmtEnt(x.i.departs)}</td><td class="fort ${tonCn(x.i.cn)}">${fini(x.i.cn) ? fmtSigne(x.i.cn) : '–'}</td><td>${fini(x.i.objCn) ? fmtSigne(Math.round(x.i.objCn)) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
                     <div class="kpi-cn-note">
                         <p>${noteCn}${!cnEstime && fini(r.resil) && r.departs !== r.resil ? ` Résiliations relevées dans les fiches : ${fmtEnt(r.resil)}.` : ''}</p>
@@ -1252,7 +1252,7 @@
                 ${ligne('Inscriptions', i => fmtEnt(i.ins), 'fort')}
                 ${ligne('Objectif', i => fmtEnt(i.objIns), 'n')}
                 ${ligne(esc(libRef), (i, n1) => fmtEnt(n1.ins), 'n')}
-                ${ligne('Départs', i => fmtEnt(i.departs))}
+                ${ligne('Résiliations', i => fmtEnt(i.departs))}
                 ${ligne('Cartes nettes', i => fini(i.cn) ? fmtSigne(i.cn) : '–', 'fort')}
                 ${ligne('Obj. cartes nettes', i => fini(i.objCn) ? fmtSigne(Math.round(i.objCn)) : '–', 'n')}
                 ${groupe('Commercial')}
@@ -1360,7 +1360,7 @@
             ${groupe('Cartes nettes')}
             ${ligne('Objectif', I.map(i => signe(i.objCn)), totSigne(I, 'objCn'), 'n')}
             ${ligne('Résultat', I.map(i => signe(i.cn)), totSigne(I, 'cn'), 'fort')}
-            ${ligne('Départs', I.map(i => fmtEnt(i.departs)), tot('departs'))}
+            ${ligne('Résiliations', I.map(i => fmtEnt(i.departs)), tot('departs'))}
             ${groupe('Commercial')}
             ${ligne('Visites', I.map(i => fmtEnt(i.visites)), tot('visites'))}
             ${ligne('Transfo. visite', I.map(i => fmtPct(i.txVisite)), moy('txVisite'))}
@@ -1510,7 +1510,7 @@
             [`Objectif inscriptions${pr}`, 'ent', x => x.i.objIns],
             ['% de l\'objectif', 'pct', x => atteint(x.i.ins, x.i.objIns)],
             ...ORIGINES.map(([k, , nom]) => [`   ${nom}`, 'ent', x => x.i[k], x => x.n1[k], 'ecart']),
-            ['Départs', 'ent', x => x.i.departs, x => x.n1.departs, 'ecart'],
+            ['Résiliations', 'ent', x => x.i.departs, x => x.n1.departs, 'ecart'],
             ['Cartes nettes', 'signeGras', x => x.i.cn, x => x.n1.cn, 'signe'],
             [`Objectif cartes nettes${pr}`, 'signe', x => x.i.objCn],
             ['Adhérents actifs (dernier relevé)', 'ent', x => x.actifs],
@@ -1592,7 +1592,7 @@
                     i.visites, pct(i.txVisite), i.sd, pct(i.txSd), pct(i.presenceSd), i.coaching, i.boostProg, i.prospects, i.relances, pct(i.pctReponses)]);
             }));
             tableau('Mois par mois', [['Mois', 'txt', 24], ['Club', 'txt', 16], ['Encaissement', 'eurGras', 15], ['Objectif encaiss.', 'eur'], ['% objectif', 'pct'],
-                ['Inscriptions', 'entGras', 14], ['Objectif inscr.', 'ent'], ['% objectif inscr.', 'pct'], ['Départs', 'ent'], ['Cartes nettes', 'signe'],
+                ['Inscriptions', 'entGras', 14], ['Objectif inscr.', 'ent'], ['% objectif inscr.', 'pct'], ['Résiliations', 'ent'], ['Cartes nettes', 'signe'],
                 ['Visites', 'ent'], ['Transfo. visite', 'pct'], ['Séances d\'essai', 'ent'], ['Transfo. SD', 'pct'], ['Présence SD', 'pct'], ['Coaching', 'ent'],
                 ['Boost & prog.', 'ent'], ['Nouv. prospects', 'ent'], ['Relances', 'ent'], ['% réponses', 'pct']], lignes);
         }
