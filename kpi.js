@@ -52,7 +52,7 @@
     }
     const fini = v => typeof v === 'number' && isFinite(v);
     const fmtEnt = v => fini(v) ? Math.round(v).toLocaleString('fr-FR') : '–';
-    const fmtEur = v => fini(v) ? `${fmtEnt(v)} €` : '–';
+    const fmtEur = v => fini(v) ? `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '–';
     const fmtPct = v => fini(v) ? `${Math.round(v)} %` : '–';
     const fmtSigne = v => fini(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtEnt(Math.abs(v))}` : '–';
     const fmtMoy = v => !fini(v) ? '–' : Math.abs(v) < 10 ? v.toLocaleString('fr-FR', { maximumFractionDigits: 1 }) : fmtEnt(v);
@@ -194,7 +194,9 @@
             depuisFiche: !!r.depuis_fiche
         };
         i.encFinal = r.encaissement_final != null;
-        i.enc = r.encaissement_final != null ? r.encaissement_final : (i.nbJoursEnc ? r.encaissement : null);
+        // Résultat final saisi à l'euro près : la somme des jours, si elle concorde, donne les centimes.
+        const centimes = i.nbJoursEnc && Number.isInteger(Number(r.encaissement_final)) && Math.abs(r.encaissement - r.encaissement_final) < 1;
+        i.enc = r.encaissement_final != null && !centimes ? r.encaissement_final : (i.nbJoursEnc ? r.encaissement : null);
         i.insFinal = r.inscriptions_final != null;
         i.ins = r.inscriptions_final != null ? r.inscriptions_final : (nj ? (r.inscriptions || 0) : null);
         i.objEnc = r.obj_encaissement != null ? r.obj_encaissement : null;

@@ -447,4 +447,11 @@ body.kpi-impression .kpi-classement { font-size: 11px; }
 body.kpi-impression .kpi-details,
 body.kpi-impression .card.kpi-long { break-inside: auto; }
 body.kpi-impression details > summary { list-style: none; }
-body.kpi-impression .kpi-ca .kpi-jauge-nom { font-size: 0; }
+/* Jauge de l'encaissement : les montants sont déjà écrits au-dessus. */
+.kpi-ca .kpi-jauge-val { display: none; }
+/* PDF : les tableaux les plus larges (mois par mois, jour par jour), montants avec centimes. */
+body.kpi-impression .kpi-details .kpi-table,
+body.kpi-impression .kpi-long .kpi-table { font-size: 8.5px; }
+body.kpi-impression .kpi-table:has(th:nth-child(14)) { font-size: 7.4px; letter-spacing: -0.02em; }
+body.kpi-impression .kpi-table:has(th:nth-child(14)) th,
+body.kpi-impression .kpi-table:has(th:nth-child(14)) td { padding: 2.5px 1.5px; }
